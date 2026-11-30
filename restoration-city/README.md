@@ -1,6 +1,6 @@
 # LearnMon Restoration City
 
-Restoration City is a four-player debugging game. Repair the systems in your own home, then work on the shared city. Refine a repair by running inputs, looking at evidence, changing one setting, and checking the result. The whole town sees what a repair brings back into service.
+Restoration City is a debugging game for up to four players. Repair the systems in your own home, then work on the shared city. Refine a repair by running inputs, looking at evidence, changing one setting, and checking the result. The whole town sees what a repair brings back into service.
 
 This build is a playtest. The release notes list the verified setups and the remaining playtest questions.
 
@@ -19,7 +19,7 @@ Open the address printed by the host. The bundle includes the Node runtime for t
 
 ## Invite three friends
 
-Use a trusted local network or a private network that all four players can already reach. The host runs the same command with the address of that network. For example, if the host's LAN address is `192.168.1.23`:
+Use a trusted local network or a private network all players can already reach. The match supports up to four players. The host runs the same command with the address of that network. For example, if the host's LAN address is `192.168.1.23`:
 
 ```sh
 ./start-city --host 192.168.1.23 --port 27643
@@ -27,19 +27,19 @@ Use a trusted local network or a private network that all four players can alrea
 
 Send each friend the join link printed by the host. It includes the room code. Everyone opens the link and joins, including the host. Each player gets a different corner home. If a device cannot connect, check that it can reach the host on the network and that the host firewall permits TCP 27643 on that interface.
 
-For friends in other locations, use the host's address on a private VPN or overlay network. Bind the host to that address and invite friends who can reach it. The package serves HTTP and is intended for trusted private connections. Keep the room code private. [Example private-network setup](https://tailscale.com/docs/features/sharing)
+For friends in other locations, use the host's address on a private VPN or overlay network. Bind the host to that address and invite friends who can reach it. A private VPN lets friends join without forwarding a router port. The package serves HTTP and is intended for trusted private connections. Keep the room code private. [Example private-network setup](https://tailscale.com/docs/features/sharing)
 
 ## Play and reconnect
 
 - Fix your appliance, room, and whole-house jobs. Your ten home repairs are worth 15 points.
-- Once all four homes are ready, travel to a shared site and select a public job. Run inputs, inspect the results, change what the evidence points to, and verify. A failed check gives you another chance to investigate.
+- When your home is ready, travel to a shared site and select a public job. The other players can keep working at home. Run inputs, inspect the results, change what the evidence points to, and verify. A failed check gives you another chance to investigate.
 - A verified public job awards its points once to the player who holds its claim. The same repair advances the city total. Keep an eye on new routes and restored services other players open.
 - If your browser drops, return to the same address and port in the same browser profile to reclaim your seat.
 - Before changing browsers, open **Settings → Show recovery code** and copy your private code. At the join screen on the new browser, choose **Recover a seat**, enter the room code and your private code, then choose **Recover seat**. Share the room code with friends and keep your own recovery code private.
 - If the host stops, restart it using the same save file, address, and port. The default file is `$XDG_STATE_HOME/learnmon-city/city.json` when `XDG_STATE_HOME` is set, or `~/.local/state/learnmon-city/city.json` otherwise. Use `--save /path/to/match.json` to keep a particular match in its own file. A fresh match uses a different save path.
 - To move a match to another Linux host, stop the first host and copy the save file privately. Start the new host with `--save /path/to/copied-match.json` and its private network address. Send the new join link to all players. Players use **Recover a seat** with their own codes because the address changed.
 
-A full city has 56 public jobs and 296 public points in addition to the four homes. The match ends after the city is restored. The homeowner with the most total points wins. Ties share first place.
+A full city has 56 public jobs and 296 public points in addition to the four homes. The match ends after the city is restored. The joined player with the most total points wins. Ties share first place.
 
 ## If joining fails
 
@@ -48,7 +48,7 @@ A full city has 56 public jobs and 296 public points in addition to the four hom
 | A friend’s browser cannot reach the city | Keep the host terminal open. Send the host’s LAN or private VPN address. A link with `127.0.0.1` works on the host itself. |
 | The room code is rejected | Compare the link with the host's latest output. Starting with a new save makes a different room. |
 | Your old seat is unavailable | Refresh at the original address in the original browser profile, or use your saved recovery code on the join screen. A room code alone gives access to available seats. |
-| Public jobs are locked | Check which homes still need repairs in the roster. |
+| Public jobs are locked | Check your own home for unfinished repairs. |
 
 ## Run from source
 

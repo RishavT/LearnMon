@@ -2,6 +2,8 @@
 
 Four players, one facilitator, pencil, and tokens. Play the home drill, then eight public rounds. Allow roughly 30–45 minutes. Print this page and the job cards for the players. The facilitator uses the separate key and ledger. If a group wants to keep playing at the review break, continue until all sample jobs are repaired. Highest combined score wins, with ties shared. An eight-round stop leaves an unfinished match and a provisional score.
 
+The recorded paper session used a simultaneous public opening. To test the playable build’s current rule, let each seat begin public turns after its own home passes. Other seats keep taking home actions in the same order. Record how the head start affects each seat’s route and score.
+
 ## Set up
 
 Each player chooses a corner home. Put one pawn on each H. Give each player a copy of the home card and enter 12 points each for the earlier home repairs this slice skips. Use the house fixture to earn the last 3. Put a claim token and a repair marker beside each public job line. Mark all four shortcut squares (#) closed.

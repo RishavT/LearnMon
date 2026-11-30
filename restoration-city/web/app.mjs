@@ -139,18 +139,20 @@ function render(newState, options = {}) {
   $("game").dataset.location = state.you.siteId ? "inside" : "outside";
   $("connection").textContent = "In room";
   $("room-label").textContent = `Room ${room}`;
-  const certified = state.players.filter((player) => player?.certified).length;
-  const publicCount = state.cases.filter(
-    (task) => task.seat == null && task.completed,
-  ).length;
-  const phase = state.allReady
-    ? `${publicCount} / 56 public repairs`
-    : `${certified} / 4 homes ready`;
-  const support = state.allReady
-    ? `${state.publicPoints} / 296 public points`
-    : "Fix your home to open the town.";
+  const publicJobs = state.cases.filter((task) => task.seat == null);
+  const homeJobs = state.cases.filter((task) => task.seat === state.you.seat);
+  const showTown = state.you.certified || state.finished;
+  const jobs = showTown ? publicJobs : homeJobs;
+  const completed = jobs.filter((task) => task.completed).length;
+  const phase = `${completed} / ${jobs.length} ${showTown ? "public" : "home"} repairs`;
+  const support = showTown
+    ? `${state.publicPoints} / ${publicJobs.reduce((total, task) => total + task.points, 0)} public points`
+    : "Finish your home to start public repairs.";
+  const progressTip = showTown
+    ? "Repairs completed by anyone in this city."
+    : "Only your own home repairs count toward unlocking public jobs.";
   $("phase").innerHTML =
-    `<div class="phase"><strong>${text(phase)}</strong><small>${text(support)}</small><progress aria-label="${text(phase)}" value="${state.allReady ? publicCount : certified}" max="${state.allReady ? 56 : 4}"></progress></div>`;
+    `<div class="phase" title="${text(progressTip)}"><strong>${text(phase)}</strong><small>${text(support)}</small><progress aria-label="${text(phase)}" value="${completed}" max="${Math.max(1, jobs.length)}"></progress></div>`;
   const playerBySeat = new Map(
     state.players.filter(Boolean).map((player) => [player.seat, player]),
   );
@@ -162,7 +164,7 @@ function render(newState, options = {}) {
           ? "Away"
           : player.certified
             ? "Home ready"
-            : pos.toUpperCase()
+            : "Fixing home"
         : "Waiting for player";
       const name = player?.name || `${pos.toUpperCase()} home`;
       return `<div class="player ${state.you.seat === pos ? "me" : ""}"><i style="--player:${seatColors[index]}">${pos.toUpperCase()}</i><div><strong>${text(name)}${state.you.seat === pos ? " (you)" : ""}</strong><small>${status}</small></div><b>${player?.points ?? 0} pts</b></div>`;
@@ -314,12 +316,9 @@ function streetBody(selected) {
       (task) =>
         task.siteId === selected.id && !task.completed && task.available,
     ).length;
-  let instruction = "Walk to your home and enter to begin your repairs.";
-  if (state.you.certified && !state.allReady)
-    instruction =
-      "Your home is ready. You can explore while the other homes finish.";
-  if (state.allReady)
-    instruction = "Choose a public site, walk to its door, then choose a job.";
+  const instruction = state.you.certified
+    ? "Choose a public site, walk to its door, then choose a job."
+    : "Walk to your home and enter to begin your repairs.";
   const rows = state.sites
     .filter((site) => site.tier !== "home")
     .sort((a, b) => routeDistance(a) - routeDistance(b))
@@ -378,7 +377,9 @@ function jobsBody(site) {
     ? site.effect
     : site.tier === "home"
       ? "Fix each room’s appliances to unlock its room repair."
-      : "Choose a repair. Other players can work on a different job here.";
+      : state.you.certified
+        ? "Choose a repair. Other players can work on a different job here."
+        : "Finish your home repairs to start a job here.";
   return `<canvas class="work-illustration" width="330" height="134" aria-hidden="true"></canvas><div class="work-body"><p>${text(message)}</p><ul class="cases">${rows}</ul></div>`;
 }
 

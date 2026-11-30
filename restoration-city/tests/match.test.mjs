@@ -158,3 +158,29 @@ test("two neighbors can work on separate jobs at the same property", () => {
   assert.equal(game.view(other.token).map.passages[0].open, true);
   assert.deepEqual(game.view(other.token).winners, ["nw", "ne"]);
 });
+
+test("one ready homeowner can finish public work while other seats are unfinished or absent", () => {
+  const {game, join} = start();
+  const first = join("nw");
+  const other = join("ne");
+  complete(game, first, "home-nw", "nw");
+  assert.equal(game.view(first.token).allReady, false);
+  assert.equal(game.view(first.token).cases.find(job => job.id === "gate").available, true);
+  assert.equal(game.view(other.token).cases.find(job => job.id === "gate").available, false);
+  command(game, first.token, "move", {x: 0, y: 1});
+  command(game, first.token, "enter", {siteId: "ferry"});
+  assert.equal(command(game, first.token, "start", {caseId: "gate"}).ok, true);
+  assert.equal(join("se").ok, true, "another player may join a match in progress");
+  assert.equal(command(game, other.token, "enter", {siteId: "home-ne"}).ok, true);
+  assert.equal(command(game, other.token, "start", {caseId: "ne"}).ok, true);
+  assert.equal(command(game, first.token, "run", {inputId: "three"}).ok, true);
+  assert.equal(command(game, first.token, "edit", {controlId: "flip", value: false}).ok, true);
+  const final = command(game, first.token, "verify");
+  assert.equal(final.ok, true);
+  assert.equal(final.state.finished, true);
+  assert.deepEqual(final.state.winners, ["nw"]);
+  assert.equal(game.view(other.token).workspace, null);
+  assert.equal(command(game, other.token, "verify").ok, false);
+  assert.equal(game.view(other.token).you.points, 0);
+  assert.equal(join("sw").ok, false, "a finished city does not add seats");
+});

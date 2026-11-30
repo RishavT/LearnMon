@@ -35,6 +35,7 @@ export class Match {
     this.sites = sites;
     this.topology = topology;
     this.cases = cases;
+    this.publicJobs = cases.filter(job => !job.seat);
     this.siteById = new Map(sites.map(site => [site.id, site]));
     this.caseById = new Map(cases.map(job => [job.id, job]));
     this.jobsBySite = new Map(sites.map(site => [site.id, cases.filter(job => job.siteId === site.id)]));
@@ -82,6 +83,7 @@ export class Match {
     if (typeof room !== "string" || room.trim().toUpperCase() !== this.state.room) {
       return response(false, "That code does not match this city.");
     }
+    if (this.finished(this.state)) return response(false, "This city is restored. Returning players can recover their seats.");
     if (seat && !seats.includes(seat)) return response(false, "Choose a corner home.");
     const next = structuredClone(this.state);
     const chosen = seat || seats.find(candidate => !next.players[candidate]);
@@ -116,14 +118,18 @@ export class Match {
     return seats.every(seat => this.certified(state, seat));
   }
 
+  finished(state) {
+    return this.publicJobs.length > 0 && this.publicJobs.every(job => state.repairs[job.id]);
+  }
+
   restored(state, siteId) {
     const jobs = this.jobsBySite.get(siteId) ?? [];
     return jobs.length > 0 && jobs.every(job => state.repairs[job.id]);
   }
 
-  available(state, player, job) {
-    if (state.repairs[job.id] || (job.seat && job.seat !== player.seat)) return false;
-    if (!job.seat && !this.allReady(state)) return false;
+  available(state, player, job, finished = this.finished(state)) {
+    if (finished || state.repairs[job.id] || (job.seat && job.seat !== player.seat)) return false;
+    if (!job.seat && !this.certified(state, player.seat)) return false;
     return (job.prerequisites ?? []).every(id => state.repairs[id]);
   }
 
@@ -132,7 +138,6 @@ export class Match {
     const player = state.players[seat];
     const scores = Object.fromEntries(seats.map(id => [id, 0]));
     let publicPoints = 0;
-    const publicJobs = this.cases.filter(job => !job.seat);
     for (const job of this.cases) {
       const credited = state.repairs[job.id];
       if (credited) {
@@ -141,7 +146,7 @@ export class Match {
       }
     }
     const allReady = this.allReady(state);
-    const finished = allReady && publicJobs.length > 0 && publicJobs.every(job => state.repairs[job.id]);
+    const finished = this.finished(state);
     const best = Math.max(...Object.values(scores));
     const job = this.caseById.get(player.active);
     const draft = player.workspaces[player.active];
@@ -176,12 +181,12 @@ export class Match {
       sites: this.sites.map(site => ({ ...site, restored: this.restored(state, site.id) })),
       cases: this.cases.map(({ id, siteId, seat: owner, title, level, points, symptom, promise, effect, prerequisites }) => ({
         id, siteId, seat: owner ?? null, title, level, points, symptom, promise, effect, prerequisites,
-        available: this.available(state, player, this.caseById.get(id)),
+        available: this.available(state, player, this.caseById.get(id), finished),
         completed: Boolean(state.repairs[id]), completedBy: state.repairs[id] ?? null,
         claim: state.claims[id] ?? null,
       })),
       workspace, allReady, finished, publicPoints,
-      winners: finished ? seats.filter(id => scores[id] === best) : [],
+      winners: finished ? seats.filter(id => state.players[id] && scores[id] > 0 && scores[id] === best) : [],
     };
   }
 
@@ -277,6 +282,7 @@ export class Match {
   }
 
   work(state, player, action) {
+    if (this.finished(state)) return response(false, "The city is restored. Final scores are settled.");
     const job = this.caseById.get(player.active);
     if (!job || job.siteId !== player.siteId || state.repairs[job.id]) return response(false, "Choose an open job first.");
     const claim = state.claims[job.id];
@@ -346,6 +352,9 @@ export class Match {
         }
         state.repairs[job.id] = player.seat;
         this.release(state, player);
+        if (this.finished(state)) {
+          for (const peer of Object.values(state.players)) this.release(state, peer);
+        }
         return response(true, `Repaired ${job.title}. +${job.points} points. ${job.effect ?? ""}`.trim());
       }
       default:
