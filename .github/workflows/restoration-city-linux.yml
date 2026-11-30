@@ -1,0 +1,62 @@
+name: Publish Restoration City Linux Playtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Restoration City playtest release tag
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Verify release tag
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^city-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a city-vMAJOR.MINOR.PATCH tag" >&2
+            exit 2
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Build and verify archive
+        run: |
+          set -euo pipefail
+          bash buildconfig/restoration-city/build.sh "$RELEASE_TAG" dist
+          (cd dist && sha256sum --check SHA256SUMS)
+          name="LearnMon-City-${RELEASE_TAG#city-}-linux-x64"
+          tar -xzf "dist/$name.tar.gz" -C "$RUNNER_TEMP"
+          (cd restoration-city && "$RUNNER_TEMP/$name/runtime/node" --test)
+          origin=http://127.0.0.1:27643
+          "$RUNNER_TEMP/$name/start-city" --host 127.0.0.1 --port 27643 \
+            --save "$RUNNER_TEMP/city-smoke.json" > "$RUNNER_TEMP/city.log" 2>&1 &
+          host=$!
+          trap 'kill "$host" 2>/dev/null || true; cat "$RUNNER_TEMP/city.log"' EXIT
+          for attempt in {1..40}; do
+            if curl -fsS "$origin/api/status" -o "$RUNNER_TEMP/city-status.json"; then
+              curl -fsS "$origin/" -o "$RUNNER_TEMP/city-home.html"
+              grep -Fq app.mjs "$RUNNER_TEMP/city-home.html"
+              for module in app.mjs world.mjs audio.mjs map-data.mjs routes.mjs; do
+                curl -fsS "$origin/$module" -o "$RUNNER_TEMP/$module"
+                test -s "$RUNNER_TEMP/$module"
+              done
+              exit 0
+            fi
+            kill -0 "$host"
+            sleep 0.25
+          done
+          exit 1
+      - name: Attach verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            "dist/LearnMon-City-${RELEASE_TAG#city-}-linux-x64.tar.gz" dist/SHA256SUMS

@@ -1,0 +1,706 @@
+import { createCityAudio } from "./audio.mjs";
+import {
+  sites as previewSites,
+  topology as previewTopology,
+} from "./map-data.mjs";
+import { makeWorld, paintInterior, seatColors } from "./world.mjs";
+import { routeBetween } from "./routes.mjs";
+
+const $ = (id) => document.getElementById(id);
+const audio = createCityAudio();
+const seats = ["nw", "ne", "se", "sw"];
+const travelDirections = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  w: [0, -1],
+  s: [0, 1],
+  a: [-1, 0],
+  d: [1, 0],
+};
+const sessionKey = "learnmon-city-session";
+const saved = stored(sessionKey) || {};
+const roomParam = new URLSearchParams(location.search)
+  .get("room")
+  ?.toUpperCase();
+let token;
+let room;
+let state;
+let focusedSite;
+let busy = false;
+let requestingState = false;
+let zoom = matchMedia("(max-width: 720px)").matches;
+let reduced =
+  stored("learnmon-city-motion") ??
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lastAction;
+const world = makeWorld($("map"), selectSite);
+
+function stored(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return undefined;
+  }
+}
+
+function save(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* Browser storage is optional. */
+  }
+}
+
+function text(value) {
+  return String(value ?? "").replace(
+    /[&<>"']/g,
+    (char) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        char
+      ],
+  );
+}
+
+function button(label, command, options = {}) {
+  const { style = "", disabled = false } = options;
+  const intent = text(JSON.stringify(command));
+  return `<button type="button" class="${style}" data-intent="${intent}" ${disabled ? "disabled" : ""}>${text(label)}</button>`;
+}
+
+function showStatus(message, error = false) {
+  $("status").textContent = message || "";
+  $("status").classList.toggle("error", error);
+}
+
+function myHome() {
+  return state.sites.find((site) => site.id === `home-${state.you.seat}`);
+}
+
+function currentSite() {
+  return state.sites.find((site) => site.id === state.you.siteId);
+}
+
+function standingAt() {
+  return state.sites.find(
+    (site) => site.x === state.you.x && site.y === state.you.y,
+  );
+}
+
+function activeCrossing() {
+  if (!state || state.you.siteId) return null;
+  for (const passage of state.map.passages ?? []) {
+    if (!passage.open) continue;
+    for (const [from, to] of passage.links ?? []) {
+      if (from[0] === state.you.x && from[1] === state.you.y) return to;
+      if (to[0] === state.you.x && to[1] === state.you.y) return from;
+    }
+  }
+  return null;
+}
+
+function routeDistance(site) {
+  return routeTo(site)?.length ?? Infinity;
+}
+
+function routeTo(site) {
+  return routeBetween(state.map, [state.you.x, state.you.y], [site.x, site.y]);
+}
+
+function selectSite(site) {
+  if (state.workspace || state.you.siteId) return;
+  focusedSite = site.id;
+  render(state, { forceWork: true });
+}
+
+function move(dx, dy) {
+  if (!state || state.you.siteId || state.finished || busy) return;
+  const x = state.you.x + dx,
+    y = state.you.y + dy;
+  if (x >= 0 && x < state.map.width && y >= 0 && y < state.map.height)
+    send({ type: "move", x, y });
+}
+
+function openDoor() {
+  if (!state || busy) return;
+  const here = standingAt();
+  if (state.you.siteId) send({ type: "leave" });
+  else if (here) send({ type: "enter", siteId: here.id });
+}
+
+function render(newState, options = {}) {
+  const previous = state;
+  if (previous && newState.revision < previous.revision) return;
+  state = newState;
+  $("join").hidden = true;
+  $("game").hidden = false;
+  $("export-seat").hidden = false;
+  $("game").dataset.location = state.you.siteId ? "inside" : "outside";
+  $("connection").textContent = "In room";
+  $("room-label").textContent = `Room ${room}`;
+  const publicJobs = state.cases.filter((task) => task.seat == null);
+  const homeJobs = state.cases.filter((task) => task.seat === state.you.seat);
+  const showTown = state.you.certified || state.finished;
+  const jobs = showTown ? publicJobs : homeJobs;
+  const completed = jobs.filter((task) => task.completed).length;
+  const phase = `${completed} / ${jobs.length} ${showTown ? "public" : "home"} repairs`;
+  const support = showTown
+    ? `${state.publicPoints} / ${publicJobs.reduce((total, task) => total + task.points, 0)} public points`
+    : "Finish your home to start public repairs.";
+  const progressTip = showTown
+    ? "Repairs completed by anyone in this city."
+    : "Only your own home repairs count toward unlocking public jobs.";
+  $("phase").innerHTML =
+    `<div class="phase" title="${text(progressTip)}"><strong>${text(phase)}</strong><small>${text(support)}</small><progress aria-label="${text(phase)}" value="${completed}" max="${Math.max(1, jobs.length)}"></progress></div>`;
+  const playerBySeat = new Map(
+    state.players.filter(Boolean).map((player) => [player.seat, player]),
+  );
+  $("players").innerHTML = seats
+    .map((pos, index) => {
+      const player = playerBySeat.get(pos);
+      const status = player?.name
+        ? player.online === false
+          ? "Away"
+          : player.certified
+            ? "Home ready"
+            : "Fixing home"
+        : "Waiting for player";
+      const name = player?.name || `${pos.toUpperCase()} home`;
+      return `<div class="player ${state.you.seat === pos ? "me" : ""}"><i style="--player:${seatColors[index]}">${pos.toUpperCase()}</i><div><strong>${text(name)}${state.you.seat === pos ? " (you)" : ""}</strong><small>${status}</small></div><b>${player?.points ?? 0} pts</b></div>`;
+    })
+    .join("");
+  const here = standingAt();
+  $("nearby").textContent = state.you.siteId
+    ? `Inside ${currentSite()?.name ?? "a building"}`
+    : (here?.name ?? "On the street");
+  $("door").textContent = state.you.siteId
+    ? "Leave building"
+    : here
+      ? `Enter ${here.name}`
+      : "Enter building";
+  $("door").disabled = !here || state.finished;
+  $("ferry").hidden = !activeCrossing() || state.finished;
+  $("zoom").textContent = zoom ? "Whole city" : "Zoom in";
+  $("zoom").setAttribute("aria-pressed", String(zoom));
+  for (const direction of document.querySelectorAll("[data-dir]"))
+    direction.disabled = Boolean(state.you.siteId || state.finished);
+  const mobile = matchMedia("(max-width: 720px)").matches;
+  const destination = state.sites.find((site) => site.id === focusedSite);
+  const repairedSites = new Set(
+    state.cases.filter((task) => task.completed).map((task) => task.siteId),
+  );
+  const scene = {
+    ...state,
+    sites: state.sites.map((site) => ({
+      ...site,
+      repaired: repairedSites.has(site.id),
+    })),
+  };
+  world.render(scene, {
+    reduced,
+    zoom: zoom ? (mobile ? 2.5 : 1.8) : 1,
+    destination,
+    route: destination ? routeTo(destination) : null,
+  });
+  const restored = previous
+    ? state.sites.filter(
+        (site) =>
+          site.restored &&
+          !previous.sites.find((old) => old.id === site.id)?.restored,
+      )
+    : [];
+  if (restored.length) {
+    $("effects-notice").textContent = restored
+      .map((site) => `${site.name} restored. ${site.effect ?? ""}`)
+      .join(" ");
+    audio.cue("restored");
+  }
+  const bed = state.workspace
+    ? "repair"
+    : state.you.siteId
+      ? "home"
+      : state.map.passages?.some((path) => path.open)
+        ? "restored"
+        : "city";
+  audio.setScreen(bed);
+  if (options.forceWork || !previous || newState.revision !== previous.revision)
+    renderWork(options.focus);
+  return restored.length > 0;
+}
+
+function renderWork(focus = false) {
+  const inside = currentSite();
+  const selected =
+    state.sites.find((site) => site.id === focusedSite) ||
+    standingAt() ||
+    myHome();
+  const active = state.cases.find(
+    (task) => task.id === state.workspace?.caseId,
+  );
+  const heading =
+    active?.title || inside?.name || selected?.name || "Around town";
+  const label = active
+    ? `Level ${active.level} · ${active.points} ${active.points === 1 ? "pt" : "pts"}`
+    : inside
+      ? "Inside building"
+      : "Explore and repair";
+  const exit = active
+    ? button("Close workbench", { type: "release" }, { style: "back" })
+    : inside
+      ? button("Go outside", { type: "leave" }, { style: "back" })
+      : "";
+  const activeIntent = document.activeElement?.dataset.intent;
+  const activeControl = document.activeElement?.dataset.control;
+  const oldEvidence = $("work-content").querySelector(".evidence");
+  const evidenceScroll = oldEvidence?.scrollTop;
+  const recurringDisclosure = $("work-content").querySelector("details")?.open;
+  $("work-heading").innerHTML =
+    `<p>${text(label)}</p><div><h2 tabindex="-1" id="work-title">${text(heading)}</h2>${exit}</div>`;
+  const body = state.finished
+    ? finishedBody()
+    : active
+      ? repairBody(active)
+      : inside
+        ? jobsBody(inside)
+        : streetBody(selected);
+  $("work-content").innerHTML = body;
+  if (recurringDisclosure && $("work-content").querySelector("details"))
+    $("work-content").querySelector("details").open = true;
+  const art = $("work-content").querySelector("canvas");
+  const lastRun = state.workspace?.history.findLast(
+    (entry) => entry.kind === "run",
+  );
+  if (art)
+    paintInterior(art, inside ?? selected, active?.title ?? "", lastRun?.value);
+  if (active && evidenceScroll !== undefined) {
+    const panel = $("work-content").querySelector(".evidence");
+    panel.scrollTop = lastAction ? panel.scrollHeight : evidenceScroll;
+  }
+  if (focus) {
+    $("work-title").focus({ preventScroll: true });
+    if (matchMedia("(max-width: 720px)").matches)
+      $("work-title").scrollIntoView({
+        block: "start",
+        behavior: reduced ? "instant" : "smooth",
+      });
+  } else if (activeIntent || activeControl) {
+    const replacement = [
+      ...document.querySelectorAll("[data-intent],[data-control]"),
+    ].find((el) =>
+      activeIntent
+        ? el.dataset.intent === activeIntent
+        : el.dataset.control === activeControl,
+    );
+    replacement?.focus({ preventScroll: true });
+  }
+}
+
+function finishedBody() {
+  const winners = (state.winners ?? [])
+    .map((seat) => state.players.find((player) => player?.seat === seat)?.name)
+    .filter(Boolean);
+  const outcome =
+    winners.length > 1
+      ? `${winners.join(", ")} share first place.`
+      : winners.length === 1
+        ? `${winners[0]} wins.`
+        : "Final scores are above.";
+  return `<div class="work-body"><div class="ended"><h3>The city is restored.</h3><p>${text(outcome)}</p></div></div>`;
+}
+
+function streetBody(selected) {
+  const available =
+    selected &&
+    state.cases.filter(
+      (task) =>
+        task.siteId === selected.id && !task.completed && task.available,
+    ).length;
+  const instruction = state.you.certified
+    ? "Choose a public site, walk to its door, then choose a job."
+    : "Walk to your home and enter to begin your repairs.";
+  const rows = state.sites
+    .filter((site) => site.tier !== "home")
+    .sort((a, b) => routeDistance(a) - routeDistance(b))
+    .map((site) => {
+      const count = state.cases.filter(
+        (task) => task.siteId === site.id && task.completed,
+      ).length;
+      const total = state.cases.filter(
+        (task) => task.siteId === site.id,
+      ).length;
+      const status = site.restored ? "Restored" : `${count}/${total} repaired`;
+      const distance = routeDistance(site);
+      return `<li>${button(site.name, { type: "selectSite", siteId: site.id })}<small>${text(`${status} · ${Number.isFinite(distance) ? `${distance} ${distance === 1 ? "step" : "steps"}` : "No route"}`)}</small></li>`;
+    })
+    .join("");
+  const access = selected && focusedSite ? directionsTo(selected) : "";
+  const info = selected
+    ? `<p>${selected.restored ? text(selected.effect) : available ? `${available} ${available === 1 ? "job" : "jobs"} available.` : text(instruction)}</p>`
+    : "";
+  return `<canvas class="work-illustration" width="330" height="134" aria-hidden="true"></canvas><div class="work-body">${info}${access ? `<p><strong>Walk:</strong> ${text(access)}.</p>` : ""}<details><summary>Public sites</summary><ul class="site-list">${rows}</ul></details></div>`;
+}
+
+function directionsTo(site) {
+  const route = routeTo(site);
+  if (!route) return "No route open";
+  const runs = [];
+  for (const { kind } of route) {
+    if (runs.at(-1)?.kind === kind) runs.at(-1).count++;
+    else runs.push({ kind, count: 1 });
+  }
+  return runs
+    .map(({ kind, count }) =>
+      kind === "ferry" ? "take the ferry" : `${count} ${kind}`,
+    )
+    .join(", ");
+}
+
+function jobsBody(site) {
+  const tasks = state.cases.filter((task) => task.siteId === site.id);
+  const rows = tasks
+    .map((task) => {
+      const holder = state.players.find(
+        (player) => player?.seat === task.claim?.seat,
+      );
+      const status = task.completed
+        ? "Repaired"
+        : holder
+          ? `${holder.name} is working here`
+          : task.available
+            ? "Available"
+            : "Locked";
+      return `<li class="case"><div><h3>${text(task.title)}</h3><small>${text(`Level ${task.level} · ${task.points} ${task.points === 1 ? "pt" : "pts"} · ${status}`)}</small></div>${button(task.completed ? "Done" : holder ? "In use" : task.available ? "Start" : "Locked", { type: "start", caseId: task.id }, { disabled: !task.available || Boolean(holder), style: "primary" })}</li>`;
+    })
+    .join("");
+  const message = site.restored
+    ? site.effect
+    : site.tier === "home"
+      ? "Fix each room’s appliances to unlock its room repair."
+      : state.you.certified
+        ? "Choose a repair. Other players can work on a different job here."
+        : "Finish your home repairs to start a job here.";
+  return `<canvas class="work-illustration" width="330" height="134" aria-hidden="true"></canvas><div class="work-body"><p>${text(message)}</p><ul class="cases">${rows}</ul></div>`;
+}
+
+function repairBody(task) {
+  const { workspace } = state;
+  const sections = [
+    [
+      "Run a test",
+      workspace.inputs
+        .map((input) => button(input.label, { type: "run", inputId: input.id }))
+        .join(""),
+    ],
+    [
+      "Inspect the system",
+      workspace.views
+        .map((view) => button(view.label, { type: "inspect", viewId: view.id }))
+        .join(""),
+    ],
+  ]
+    .map(
+      ([title, actions]) =>
+        `<div class="step"><h3>${title}</h3><div class="actions">${actions}</div></div>`,
+    )
+    .join("");
+  const controls = workspace.controls
+    .map((control) => {
+      const options = control.choices
+        .map(
+          (item) =>
+            `<option value="${text(JSON.stringify(item.value))}" ${Object.is(item.value, workspace.settings[control.id]) ? "selected" : ""}>${text(item.label)}</option>`,
+        )
+        .join("");
+      return `<label>${text(control.label)}<select data-control="${text(control.id)}">${options}</select></label>`;
+    })
+    .join("");
+  const history = workspace.history
+    .slice(-8)
+    .map((entry) => {
+      const data =
+        typeof entry.value === "string"
+          ? entry.value
+          : JSON.stringify(entry.value, null, 2);
+      return `<li><strong class="${entry.ok === false ? "bad" : ""}">${text(entry.label)}</strong><pre>${text(data)}</pre></li>`;
+    })
+    .join("");
+  const evidence = workspace.evidence?.length
+    ? `<ul class="verification-evidence">${workspace.evidence.map((item) => `<li>${item.observed ? "✓" : "○"} ${text(item.label)}</li>`).join("")}</ul>`
+    : "";
+  const expiry = workspace.claimExpiresAt
+    ? `<p id="claim-clock" class="claim-clock" data-expires="${Number(workspace.claimExpiresAt)}"></p>`
+    : "";
+  return `<canvas class="work-illustration" width="330" height="134" aria-hidden="true"></canvas><div class="work-body"><div class="repair-intro"><p>${text(task.symptom)}</p><p class="promise">${text(task.promise)}</p></div>${sections}<div class="evidence" aria-label="Evidence"><h3>Evidence</h3>${evidence}${history ? `<ul class="evidence-list">${history}</ul>` : "<p>Run a test or inspect a part to see its output.</p>"}</div><div class="step change"><h3>Change a setting</h3>${controls}</div><div class="repair-footer">${button("Verify repair", { type: "verify" }, { style: "primary" })}${button("Undo change", { type: "undo" }, { disabled: !workspace.undoAvailable })}</div>${expiry}</div>`;
+}
+
+async function request(path, method = "GET", data) {
+  const response = await fetch(path, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(4000),
+  });
+  return await response.json();
+}
+
+async function send(command) {
+  if (busy || !state) return;
+  if (command.type === "selectSite") {
+    const target = state.sites.find((site) => site.id === command.siteId);
+    if (target) selectSite(target);
+    return;
+  }
+  busy = true;
+  const body = { ...command, seq: state.you.nextSeq };
+  try {
+    let result;
+    try {
+      result = await request("./api/action", "POST", body);
+    } catch {
+      result = await request("./api/action", "POST", body);
+    }
+    const wasHistoryLength = state.workspace?.history.length ?? 0;
+    lastAction = command.type;
+    const focus =
+      result.ok &&
+      ["enter", "start", "release", "verify"].includes(command.type) &&
+      (command.type !== "verify" || !result.state?.workspace);
+    const restored = result.state
+      ? render(result.state, {
+          forceWork: result.ok && command.type !== "move",
+          focus,
+        })
+      : null;
+    const cue = { run: "run", edit: "change", undo: "undo" }[command.type];
+    if (result.ok && cue) audio.cue(cue);
+    if (command.type === "verify" && !restored) {
+      if (result.ok) audio.cue("repaired");
+      else if (
+        result.state?.workspace?.history.length > wasHistoryLength &&
+        result.state.workspace.history.at(-1)?.kind === "verify"
+      )
+        audio.cue("failed");
+    }
+    showStatus(result.message, !result.ok);
+  } catch {
+    $("connection").textContent = "Trying to reconnect";
+    showStatus(
+      "Connection lost. Wait for the city to reconnect, then try again.",
+      true,
+    );
+  } finally {
+    lastAction = undefined;
+    busy = false;
+  }
+}
+
+async function sync() {
+  if (!token || busy || requestingState) return;
+  requestingState = true;
+  try {
+    const result = await request("./api/state");
+    if (result.ok && result.state && !busy) {
+      const wasOffline = $("connection").textContent === "Trying to reconnect";
+      render(result.state);
+      if (wasOffline) showStatus("Reconnected.");
+    } else if (!result.ok && !state) {
+      token = undefined;
+      $("join-error").textContent =
+        "Your saved seat is unavailable. Enter a room code to join.";
+    }
+  } catch {
+    if (state) $("connection").textContent = "Trying to reconnect";
+  } finally {
+    requestingState = false;
+  }
+}
+
+$("join-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  audio.resume();
+  if (busy) return;
+  busy = true;
+  const form = new FormData(event.currentTarget);
+  room = String(form.get("room")).trim().toUpperCase();
+  const name = String(form.get("name")).trim();
+  try {
+    const result = await request("./api/join", "POST", { room, name });
+    if (!result.ok) {
+      $("join-error").textContent = result.message;
+      return;
+    }
+    token = result.token;
+    save(sessionKey, { room, token });
+    render(result.state, { forceWork: true });
+    $("door").focus({ preventScroll: true });
+  } catch {
+    $("join-error").textContent =
+      "The city host did not reply. Try again in a moment.";
+  } finally {
+    busy = false;
+  }
+});
+
+$("recover-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  audio.resume();
+  if (busy) return;
+  busy = true;
+  const form = new FormData(event.currentTarget);
+  room = String(form.get("room")).trim().toUpperCase();
+  token = String(form.get("recovery")).trim().toLowerCase();
+  try {
+    const result = await request("./api/state");
+    if (!result.ok || result.state.room !== room) {
+      $("join-error").textContent =
+        "That recovery code could not open a seat in this room.";
+      token = undefined;
+      return;
+    }
+    save(sessionKey, { room, token });
+    render(result.state, { forceWork: true });
+    $("work-title").focus({ preventScroll: true });
+  } catch {
+    token = undefined;
+    $("join-error").textContent =
+      "The city host did not reply. Try again in a moment.";
+  } finally {
+    busy = false;
+  }
+});
+
+$("export-seat").addEventListener("click", () => {
+  const field = $("recovery-code");
+  $("private-seat").hidden = !$("private-seat").hidden;
+  $("export-seat").textContent = $("private-seat").hidden
+    ? "Show recovery code"
+    : "Hide recovery code";
+  field.value = $("private-seat").hidden ? "" : token || "";
+  if (field.value) {
+    field.focus();
+    field.select();
+  }
+});
+
+$("game").addEventListener("click", (event) => {
+  const selected = event.target.closest("button");
+  if (!selected) return;
+  audio.resume();
+  if (selected.dataset.intent) send(JSON.parse(selected.dataset.intent));
+  if (selected.id === "door") openDoor();
+  if (selected.id === "ferry") {
+    const endpoint = activeCrossing();
+    if (endpoint) send({ type: "travel", x: endpoint[0], y: endpoint[1] });
+  }
+  if (selected.id === "zoom") {
+    zoom = !zoom;
+    render(state);
+  }
+});
+$("game").addEventListener("change", (event) => {
+  if (event.target.dataset.control) {
+    audio.resume();
+    send({
+      type: "edit",
+      controlId: event.target.dataset.control,
+      value: JSON.parse(event.target.value),
+    });
+  }
+});
+
+for (const direction of document.querySelectorAll("[data-dir]")) {
+  let repeat;
+  const go = () => move(...direction.dataset.dir.split(",").map(Number));
+  direction.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    audio.resume();
+    event.preventDefault();
+    direction.setPointerCapture(event.pointerId);
+    go();
+    repeat = setInterval(go, 185);
+  });
+  const stop = () => {
+    clearInterval(repeat);
+    repeat = undefined;
+  };
+  direction.addEventListener("pointerup", stop);
+  direction.addEventListener("pointercancel", stop);
+  direction.addEventListener("lostpointercapture", stop);
+  direction.addEventListener("click", (event) => {
+    if (event.detail === 0) go();
+  });
+}
+
+document.addEventListener("keydown", (event) => {
+  if (
+    !state ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.target.closest("input,textarea,select,summary")
+  )
+    return;
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (travelDirections[key] && !state.you.siteId) {
+    event.preventDefault();
+    audio.resume();
+    move(...travelDirections[key]);
+  }
+  if (key === "Enter" && !event.repeat && !event.target.closest("button,a")) {
+    event.preventDefault();
+    audio.resume();
+    openDoor();
+  }
+  if (key === "Escape" && state.you.siteId) {
+    event.preventDefault();
+    audio.resume();
+    openDoor();
+  }
+});
+
+for (const name of ["music", "effects"]) {
+  $(name).checked = audio.preferences[name];
+  $(name).addEventListener("change", () => {
+    audio.configure({ [name]: $(name).checked });
+    audio.resume();
+  });
+}
+$("motion").checked = reduced;
+$("motion").addEventListener("change", () => {
+  reduced = $("motion").checked;
+  save("learnmon-city-motion", reduced);
+  if (state) render(state);
+});
+
+makeWorld($("welcome-canvas")).render({
+  map: {
+    ...previewTopology,
+    passages: previewTopology.passages.map((passage) => ({
+      ...passage,
+      open: true,
+    })),
+  },
+  sites: previewSites.map((site) => ({ ...site, restored: true })),
+});
+$("join-form").elements.room.value = roomParam || saved.room || "";
+$("recover-form").elements.room.value = roomParam || saved.room || "";
+if (saved.token && (!roomParam || roomParam === saved.room)) {
+  token = saved.token;
+  room = saved.room;
+  sync();
+}
+setInterval(sync, 800);
+setInterval(() => {
+  const clock = $("claim-clock");
+  if (!clock) return;
+  const seconds = Math.max(
+    0,
+    Math.ceil((Number(clock.dataset.expires) - Date.now()) / 1000),
+  );
+  clock.textContent = `Claim expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  if (seconds <= 20) clock.style.color = "#913729";
+}, 500);
