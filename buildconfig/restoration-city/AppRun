@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+directory=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+if [ "$#" -gt 0 ]; then
+    if [ "$1" = "--desktop" ]; then
+        exec "$directory/runtime/node" "$directory/desktop.mjs"
+    fi
+    exec "$directory/start-city" "$@"
+fi
+
+if [ -t 0 ]; then
+    exec "$directory/runtime/node" "$directory/desktop.mjs"
+fi
+
+if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    set -- "${APPIMAGE:-$directory/AppRun}" --desktop
+    case "$directory" in
+        */appimage_extracted_*) if [ -n "${APPIMAGE:-}" ]; then
+            set -- "$APPIMAGE" --appimage-extract-and-run --desktop
+        fi ;;
+    esac
+    if command -v xfce4-terminal >/dev/null 2>&1; then
+        exec xfce4-terminal --disable-server -x "$@"
+    fi
+    for terminal in alacritty kitty xterm x-terminal-emulator; do
+        if command -v "$terminal" >/dev/null 2>&1; then
+            exec "$terminal" -e "$@"
+        fi
+    done
+    if command -v gnome-terminal >/dev/null 2>&1; then
+        exec gnome-terminal -- "$@"
+    fi
+    if command -v konsole >/dev/null 2>&1; then
+        exec konsole -e "$@"
+    fi
+    exec "$directory/runtime/node" "$directory/desktop.mjs" --local
+fi
+
+exec "$directory/start-city"

@@ -6,6 +6,23 @@ This build is a playtest. The release notes list the verified setups and the rem
 
 ## Run the Linux host
 
+Download the Linux x86-64 AppImage and its matching `.sha256` file from the [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.1.0). In your download folder:
+
+```sh
+sha256sum -c LearnMon-City-v0.1.0-linux-x64.AppImage.sha256
+chmod +x LearnMon-City-v0.1.0-linux-x64.AppImage
+```
+
+Double-click the AppImage or run it with no arguments in a terminal. Choose local play or a trusted private-network address. The launcher opens the join link in your browser. Keep the host terminal open during the match and press Ctrl+C there to stop it. If your system cannot mount the AppImage with FUSE, run:
+
+```sh
+./LearnMon-City-v0.1.0-linux-x64.AppImage --appimage-extract-and-run
+```
+
+You can also pass the host options shown below directly to the AppImage. Add `--help` to see them.
+
+### Use the tar archive
+
 Download the Linux x86-64 archive and `SHA256SUMS` from the same [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.1.0). From the download folder:
 
 ```sh
@@ -19,7 +36,7 @@ Open the address printed by the host. The bundle includes the Node runtime for t
 
 ## Invite three friends
 
-Use a trusted local network or a private network all players can already reach. The match supports up to four players. The host runs the same command with the address of that network. For example, if the host's LAN address is `192.168.1.23`:
+Use a trusted local network or a private network all players can already reach. The match supports up to four players. In the AppImage launcher, choose the address of that network. From a terminal, you can also start the AppImage or archive launcher with the address explicitly. For example, if the host's LAN address is `192.168.1.23`:
 
 ```sh
 ./start-city --host 192.168.1.23 --port 27643
