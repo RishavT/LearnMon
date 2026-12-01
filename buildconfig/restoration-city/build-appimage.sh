@@ -27,8 +27,8 @@ export SOURCE_DATE_EPOCH
 SOURCE_DATE_EPOCH=$(stat -c %Y "$app/game/host.mjs")
 find "$app" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 
-curl -fsSL --retry 2 https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage -o "$work/appimagetool"
-curl -fsSL --retry 2 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 -o "$work/runtime"
+curl -fsSL --retry 2 "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage?download=$(date +%s)" -o "$work/appimagetool"
+curl -fsSL --retry 2 "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64?download=$(date +%s)" -o "$work/runtime"
 (
     cd "$work"
     sha256sum --check <<'SUMS'
