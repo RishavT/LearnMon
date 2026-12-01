@@ -29,7 +29,7 @@ Use these operator questions on the screen or transition you are testing. Pick t
 
 | Operator question | Evidence to look for |
 | --- | --- |
-| What stands out first? | Note whether a player finds the main action among headings, art and secondary controls. Record text they reread or skip, and any decoration they try to click. |
+| What stands out first? | Note whether a player finds the main action among headings, art and secondary controls. Record returns to text, what players report rereading or skipping, and any decoration they try to click. |
 | Do labels tell players what they can do? | Record any unclear word, unlabeled action, or label that sets the wrong expectation. Check whether equivalent actions look and behave alike across screens. |
 | What must players remember when the screen changes? | During one transition, check whether the current task, previous choice and next available action are visible where needed. Note returns to an earlier screen just to recover context. |
 | Can players tell what the interface is doing? | Observe whether the selected item, input focus, loading state and completed result are distinguishable. Record duplicate actions or stalls when status is unclear. |
