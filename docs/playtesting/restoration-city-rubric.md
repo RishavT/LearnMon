@@ -23,7 +23,22 @@ Use **Met**, **Failed**, or **N/O**. For N/O, say whether evidence was missing o
 | **Four-seat play and fairness** | Use four real people for social and competitive observations. Look for one restoration changing another seat’s route or choice, whether players notice and coordinate, and how they respond to competing claims. Compare plausible routes by points and elapsed time from each seat’s home certification and from game start. Include travel, waits, errors and lost claims. Rotate seats when practical. Flag a repeatable head start, a single dominant route, or a player shut out of useful work. |
 | **Host, save, and rejoin** | Exercise four separate clients through a match and separately record the number of people playing. Use the claimed private-network setup where applicable. Test simultaneous claims, a repeated submission, disconnect, refresh, rejoin and host restart. Check that the right seat, draft and earned points return, credit is applied once, and clients agree. Record host, devices, browser versions, and whether each client was a human, a browser instance, or an API driver. |
 
-After the player stops, choose up to three questions, including any optional rating. “What did you think you were trying to do?” “What happened after that action?” “What, if anything, would you do next?” Follow up on a specific moment without offering an explanation for it. If a rating would help, ask one optional anchored question, such as next-action clarity on a scale from 1 (“I had no idea what to do”) through 3 (“I saw a few options but was unsure”) to 5 (“I knew what to try and why”). Record the answer and explanation separately from the observed result. For enjoyment, ask how enjoyable the part they played was. Use 1 (“not at all enjoyable”), 3 (“mixed”), and 5 (“very enjoyable”). Ask why if there is time. A rating of enjoyment and a decision to spend time on another turn tell you different things. These local anchors have no equivalent score on PXI or miniPXI. Take reported discomfort seriously, stop the test with the player’s agreement or immediately on request, and avoid guessing at a medical or interface cause.
+## General UI/UX questions
+
+Use these operator questions on the screen or transition you are testing. Pick the ones that fit the session question. Record the screen, expected cue, actual action and visible result. Use the same evidence tags, Met/Failed/N/O and severity rules. Record what the player says they noticed as self-report. Cursor movement alone leaves attention N/O. These checks help explain a gameplay result, so record shared evidence once.
+
+| Operator question | Evidence to look for |
+| --- | --- |
+| What stands out first? | Note whether a player finds the main action among headings, art and secondary controls. Record text they reread or skip, and any decoration they try to click. |
+| Do labels tell players what they can do? | Record any unclear word, unlabeled action, or label that sets the wrong expectation. Check whether equivalent actions look and behave alike across screens. |
+| What must players remember when the screen changes? | During one transition, check whether the current task, previous choice and next available action are visible where needed. Note returns to an earlier screen just to recover context. |
+| Can players tell what the interface is doing? | Observe whether the selected item, input focus, loading state and completed result are distinguishable. Record duplicate actions or stalls when status is unclear. |
+| Can players change their mind or recover? | From a submenu, error or reversible action, check whether Back, Cancel or Undo is discoverable where relevant. Note any surprising loss of context or work. |
+| Is the interface usable on the tested setup? | Record viewport, zoom, and input. Look for clipped or overlapping text, hard-to-read contrast, small or crowded targets, and controls that require a mouse where keyboard access is claimed. Check focus remains visible as content moves. |
+
+These are inspection questions, with examples drawn from [Nielsen Norman Group’s usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/) and WCAG 2.2 criteria for [reflow](https://www.w3.org/TR/WCAG22/#reflow), [target size](https://www.w3.org/TR/WCAG22/#target-size-minimum), [unobscured focus](https://www.w3.org/TR/WCAG22/#focus-not-obscured-minimum), and [status messages](https://www.w3.org/TR/WCAG22/#status-messages). Record which setup and interaction you inspected. These spot checks do not establish WCAG conformance.
+
+After the player stops, choose up to three questions, including any optional rating. “What did you think you were trying to do?” “What happened after that action?” “What, if anything, would you do next?” For a UI follow-up, substitute “What did you notice first?”, “What did you expect to happen when you chose that?”, or “Where would you look for that again?” Use a moment the player encountered and offer no explanation for it. If a rating would help, ask one optional anchored question, such as next-action clarity on a scale from 1 (“I had no idea what to do”) through 3 (“I saw a few options but was unsure”) to 5 (“I knew what to try and why”). Record the answer and explanation separately from the observed result. For enjoyment, ask how enjoyable the part they played was. Use 1 (“not at all enjoyable”), 3 (“mixed”), and 5 (“very enjoyable”). Ask why if there is time. A rating of enjoyment and a decision to spend time on another turn tell you different things. These local anchors have no equivalent score on PXI or miniPXI. Take reported discomfort seriously, stop the test with the player’s agreement or immediately on request, and avoid guessing at a medical or interface cause.
 
 ## Decide and retest
 
@@ -44,7 +59,7 @@ Setup / prepared state / client count and human count:
 Install and join clock (if tested):
 Gameplay t0 / first action / first meaningful action / stop:
 Timeline [time or frame | action | visible result | assistance]:
-Ratings [check | Met/Failed/N/O | source and evidence | severity]:
+Ratings [gameplay or UI check | screen | Met/Failed/N/O | source and evidence | severity]:
 Post-play words or optional rating:
 Independent rating / disagreement (if sampled):
 Decision [hold/retest/invite] / owner / next candidate or check:
