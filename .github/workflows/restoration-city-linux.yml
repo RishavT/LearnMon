@@ -25,16 +25,28 @@ jobs:
           fi
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: city-source
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
-      - name: Build and verify archive
+      - name: Prepare and verify archive
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          bash buildconfig/restoration-city/build.sh "$RELEASE_TAG" dist
-          (cd dist && sha256sum --check SHA256SUMS)
           name="LearnMon-City-${RELEASE_TAG#city-}-linux-x64"
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          if grep -Fxq "$name.tar.gz" <<< "$assets"; then
+            gh release download "$RELEASE_TAG" --pattern "$name.tar.gz" --pattern SHA256SUMS --dir dist
+          else
+            bash city-source/buildconfig/restoration-city/build.sh "$RELEASE_TAG" "$GITHUB_WORKSPACE/dist"
+            echo "UPLOAD_ARCHIVE=1" >> "$GITHUB_ENV"
+          fi
+          (cd dist && sha256sum --check SHA256SUMS)
           tar -xzf "dist/$name.tar.gz" -C "$RUNNER_TEMP"
-          (cd restoration-city && "$RUNNER_TEMP/$name/runtime/node" --test)
+          (cd city-source/restoration-city && "$RUNNER_TEMP/$name/runtime/node" --test)
           origin=http://127.0.0.1:27643
           "$RUNNER_TEMP/$name/start-city" --host 127.0.0.1 --port 27643 \
             --save "$RUNNER_TEMP/city-smoke.json" > "$RUNNER_TEMP/city.log" 2>&1 &
@@ -54,9 +66,31 @@ jobs:
             sleep 0.25
           done
           exit 1
+      - name: Build and verify AppImage
+        run: |
+          set -euo pipefail
+          name="LearnMon-City-${RELEASE_TAG#city-}-linux-x64"
+          bash buildconfig/restoration-city/build-appimage.sh "$RELEASE_TAG" "dist/$name.tar.gz" dist
+          (cd dist && sha256sum --check "$name.AppImage.sha256")
+          "dist/$name.AppImage" --appimage-extract-and-run --help
+          "dist/$name.AppImage" --appimage-extract-and-run \
+            --host 127.0.0.1 --port 27644 --save "$RUNNER_TEMP/city-appimage.json" > "$RUNNER_TEMP/city-appimage.log" 2>&1 &
+          host=$!
+          trap 'kill "$host" 2>/dev/null || true; cat "$RUNNER_TEMP/city-appimage.log"' EXIT
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:27644/api/status; then exit 0; fi
+            kill -0 "$host"
+            sleep 0.25
+          done
+          exit 1
       - name: Attach verified files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$RELEASE_TAG" \
-            "dist/LearnMon-City-${RELEASE_TAG#city-}-linux-x64.tar.gz" dist/SHA256SUMS
+          set -euo pipefail
+          name="LearnMon-City-${RELEASE_TAG#city-}-linux-x64"
+          files=("dist/$name.AppImage" "dist/$name.AppImage.sha256")
+          if [[ "${UPLOAD_ARCHIVE:-}" == 1 ]]; then
+            files+=("dist/$name.tar.gz" dist/SHA256SUMS)
+          fi
+          gh release upload "$RELEASE_TAG" "${files[@]}"

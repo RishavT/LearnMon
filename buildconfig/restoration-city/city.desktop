@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LearnMon Restoration City
+Comment=Host or play a city restoration match
+Exec=learnmon-city
+Icon=learnmon-city
+Terminal=true
+Categories=Game;Simulation;
