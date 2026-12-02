@@ -125,7 +125,7 @@ In the playable build, each homeowner can begin public work as soon as their own
 
 The [blind-player roster](docs/playtesting/blind-seats.md) can rehearse first impressions and reproduce interface issues with fictional Codex seats. Keep those observations separate from human evidence.
 
-Use the [operator’s Restoration City playtest rubric](docs/playtesting/restoration-city-rubric.md) for session setup, first-30-second observation, and scorekeeping. Keep it out of the player’s materials.
+Use the [Restoration City gameplay and UI/UX rubrics](docs/playtesting/restoration-city-rubric.md) when planning and scoring playtests. Keep them out of the player’s materials during blind play. Record each selected question on the [1–5 score sheet](docs/playtesting/restoration-city-scores.csv) with the evidence for that rating.
 
 The next step is a four-human session with the playtest package. Give the host the manual, observe one unaided join and first repair, and gather replay, mastery, transfer, and route-fairness evidence. Compare points and time from each player’s home certification to see how much an early start matters. Include a recovery and a remote join from the setup players plan to use. Record the device and browser combinations separately from viewport tests. A production or store release still needs that evidence.
 
