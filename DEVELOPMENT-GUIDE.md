@@ -54,6 +54,10 @@ The Zombie Division study compared math embedded in the game's actions with math
 - Tie HP changes to the evidence. Reward each new finding once, keep evidence review free, and carry the same party HP through companion switches. At zero HP, offer a fresh attempt and a way back to City Park without advancing the case.
 - Keep a captured problem’s name visible from the wild encounter through the Backpack, party, and save/load. When a case uses a contextual technique name, show how it relates to the technique the companion learned.
 
+## Turning playtests into product decisions
+
+Use the [game-product-lead skill](.agents/skills/game-product-lead/SKILL.md) after analysis and before selecting a fix. The user approves the direction. The lead records what outcome is sought, which findings support it, what should keep working, and what evidence would change the recommendation. To invoke it, ask: “Use $game-product-lead on the repeat opening report and recommend the next product decision.” For a separate advisory review, ask Codex to delegate that brief to the [game-product-lead agent](.codex/agents/game-product-lead.toml).
+
 ## Game development skills
 
 Codex discovers these skills from the repository’s `.agents/skills/` directory. Read the applicable guides and use LearnMon’s player-experience and release checks when applying their advice.
@@ -127,6 +131,6 @@ The [blind-player roster](docs/playtesting/blind-seats.md) can rehearse first im
 
 Use the [Restoration City gameplay and UI/UX rubrics](docs/playtesting/restoration-city-rubric.md) when planning and scoring playtests. Keep them out of the player’s materials during blind play. Record each selected question on the [1–5 score sheet](docs/playtesting/restoration-city-scores.csv) with the evidence for that rating.
 
-The next step is a four-human session with the playtest package. Give the host the manual, observe one unaided join and first repair, and gather replay, mastery, transfer, and route-fairness evidence. Compare points and time from each player’s home certification to see how much an early start matters. Include a recovery and a remote join from the setup players plan to use. Record the device and browser combinations separately from viewport tests. A production or store release still needs that evidence.
+The four-human match is still due. The [repeat opening playtest](docs/playtesting/restoration-city-repeat-opening.md) holds the unaided opening checkpoint. Review the entry blocker and the outstanding human comfort report before selecting a build for that session. Give the host the manual, observe one unaided join and first repair, and gather replay, mastery, transfer, and route-fairness evidence. Compare points and time from each player’s home certification to see how much an early start matters. Include a recovery and a remote join from the setup players plan to use. Record the device and browser combinations separately from viewport tests. A production or store release still needs that evidence.
 
 The Restoration City Linux workflow produces both a self-contained x86-64 AppImage and the portable host archive. It wraps the released archive when adding an AppImage to an existing tag. Check the public AppImage and its own checksum, and exercise the desktop chooser, browser handoff, keyboard shutdown, and no-FUSE launch.
