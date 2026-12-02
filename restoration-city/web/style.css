@@ -346,8 +346,13 @@ main {
   align-items: center;
   padding: 0.55rem 0.8rem;
 }
-.world-title div {
+.world-title > div:first-child {
   display: grid;
+}
+.world-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 .world-title span {
   font-size: 0.65rem;
@@ -447,9 +452,25 @@ main {
   min-height: 34px;
   padding: 0.3rem 0.58rem;
 }
+.work-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding-right: 0.65rem;
+  background: #d8e4cf;
+}
+.work-preview #door {
+  flex: 0 0 auto;
+  max-width: 48%;
+}
+.work-preview:not(:has(#door)) {
+  padding-right: 0;
+}
 .work-illustration {
   display: block;
   width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
   height: auto;
   aspect-ratio: 2.4;
   background: #d8e4cf;
