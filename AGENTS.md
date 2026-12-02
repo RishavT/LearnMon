@@ -6,6 +6,6 @@ Read the applicable repository-local game development skills in `.agents/skills/
 At every substantive game development step, the owner must review every dimension in the development guide. A separate Sol reviewer must try to disprove the owner’s conclusions with evidence. Record the result, disagreements, and retests before advancing. Resolve material unanswered risks before release.
 For the restoration city, follow the brief, stage exits, and next task in DEVELOPMENT-GUIDE.md. Record what was tested, the result, and what the next contributor needs.
 Maintain DEVELOPMENT-GUIDE.md as the single development guidebook, updating it with durable rules, decisions, and findings as the project evolves.
-Deliver what the user asks for and label each item accurately. A rubric defines criteria and describes what earns each rating. A questionnaire collects responses.
+When asked for a rubric, list each criterion and explain what earns each rating. Label any questions for players as a questionnaire.
 Every agent, including the main agent and all subagents, must use the [Humanizer skill](https://github.com/blader/humanizer/blob/a32f24407364c74c812b43c15926d638bee1e072/SKILL.md) on all text it writes or revises for any deliverable. Use plain, specific language the intended reader can understand on the first read.
 For every LearnMon game release, publish a self-contained Linux x86-64 AppImage and verify that the public download launches and matches its published checksum.
