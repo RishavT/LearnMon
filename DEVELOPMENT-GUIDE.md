@@ -6,6 +6,14 @@ Keep this guide current when playtests, implementation, or releases establish a 
 
 - Apply the player-experience questions in [AGENTS.md](AGENTS.md) when shaping and reviewing a change. During playtesting, follow the choice into the next turn to see how the player can use what they discovered or earned.
 
+## Pipeline
+
+### Direct interaction with objects
+
+Put an object’s natural interaction directly on the object wherever practical. For example, tapping a repaired lamp could toggle it, and tapping a chime could ring it.
+
+Implementation is deferred. Remind the user about this item the next time they discuss LearnMon, and wait for approval to start.
+
 ## Quality review at every step
 
 Review each substantive step that could change what players notice, decide, learn, or experience. This includes design decisions, paper tests, architecture and tool choices, playable builds, production and content changes, and launch. Group related edits in one checkpoint. Routine commands and housekeeping belong to the checkpoint they support.
