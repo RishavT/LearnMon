@@ -633,7 +633,7 @@ export function paintInterior(canvas, site, workspaceTitle = "", output) {
   box(ctx, cx - 39, height * 0.76, 78, 11, "#654d3d");
   box(ctx, cx - 42, height * 0.69, 84, 9, "#d0a361");
   if (/lamp|light|clock/i.test(workspaceTitle)) {
-    if (active || site?.restored) {
+    if (active) {
       const glow = ctx.createRadialGradient(
         cx,
         height * 0.45,
@@ -655,7 +655,7 @@ export function paintInterior(canvas, site, workspaceTitle = "", output) {
         [cx + 13, height * 0.26],
         [cx + 21, height * 0.47],
       ],
-      active || site?.restored ? "#f5d581" : "#9b7255",
+      active ? "#f5d581" : "#9b7255",
     );
   } else if (/fan|vent|pump/i.test(workspaceTitle)) {
     oval(ctx, cx, height * 0.5, 24, 24, "#3c5a51");

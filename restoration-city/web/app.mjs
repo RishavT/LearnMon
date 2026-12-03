@@ -5,6 +5,7 @@ import {
 } from "./map-data.mjs";
 import { makeWorld, paintInterior, seatColors } from "./world.mjs";
 import { routeBetween } from "./routes.mjs";
+import { paintRoom, paintFixture } from "./room-art.mjs";
 
 const $ = (id) => document.getElementById(id);
 const audio = createCityAudio();
@@ -28,6 +29,7 @@ let token;
 let room;
 let state;
 let focusedSite;
+let roomView = 0;
 let busy = false;
 let requestingState = false;
 let zoom = matchMedia("(max-width: 720px)").matches;
@@ -35,6 +37,8 @@ let reduced =
   stored("learnmon-city-motion") ??
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lastAction;
+let statusMessage = "";
+let statusError = false;
 const world = makeWorld($("map"), selectSite);
 
 function stored(key) {
@@ -70,8 +74,12 @@ function button(label, command, options = {}) {
 }
 
 function showStatus(message, error = false) {
+  statusMessage = message || "";
+  statusError = error;
   $("status").textContent = message || "";
   $("status").classList.toggle("error", error);
+  const feedback = document.querySelector(".verify-feedback");
+  if (feedback) { feedback.textContent = message || ""; feedback.classList.toggle("error", error); }
 }
 
 function myHome() {
@@ -136,7 +144,13 @@ function render(newState, options = {}) {
   $("join").hidden = true;
   $("game").hidden = false;
   $("export-seat").hidden = false;
+  if (previous && Boolean(previous.you.siteId) !== Boolean(state.you.siteId))
+    $("game").dataset.transition = state.you.siteId ? "enter" : "outside";
+  else if (previous && Boolean(previous.workspace) !== Boolean(state.workspace))
+    $("game").dataset.transition = state.workspace ? "approach" : "return";
+  else $("game").dataset.transition = "";
   $("game").dataset.location = state.you.siteId ? "inside" : "outside";
+  $("game").dataset.bench = state.workspace ? "open" : "closed";
   $("connection").textContent = "In room";
   $("room-label").textContent = `Room ${room}`;
   const publicJobs = state.cases.filter((task) => task.seat == null);
@@ -171,6 +185,7 @@ function render(newState, options = {}) {
     })
     .join("");
   const here = standingAt();
+  $("world-label").textContent = "CITY MAP · TAP A BUILDING TO SELECT";
   $("nearby").textContent = state.you.siteId
     ? `Inside ${currentSite()?.name ?? "a building"}`
     : (here?.name ?? "On the street");
@@ -229,6 +244,10 @@ function render(newState, options = {}) {
   return restored.length > 0;
 }
 
+function isStale(workspace, entry) {
+  if (!workspace || !entry) return false;
+  return workspace.history.slice(workspace.history.lastIndexOf(entry) + 1).some((item) => item.kind === "edit" || item.kind === "undo");
+}
 function renderWork(focus = false) {
   const inside = currentSite();
   const selected =
@@ -261,8 +280,6 @@ function renderWork(focus = false) {
       : "";
   const activeIntent = document.activeElement?.dataset.intent;
   const activeControl = document.activeElement?.dataset.control;
-  const oldEvidence = $("work-content").querySelector(".evidence");
-  const evidenceScroll = oldEvidence?.scrollTop;
   const recurringDisclosure = $("work-content").querySelector("details")?.open;
   $("work-heading").innerHTML =
     `<p>${text(label)}</p><div><h2 tabindex="-1" id="work-title">${text(heading)}</h2>${exit}</div>`;
@@ -274,6 +291,8 @@ function renderWork(focus = false) {
         ? jobsBody(inside)
         : streetBody(selected);
   $("work-content").innerHTML = body;
+  const feedback = $("work-content").querySelector(".verify-feedback");
+  if (feedback) { feedback.textContent = statusMessage; feedback.classList.toggle("error", statusError); }
   if (recurringDisclosure && $("work-content").querySelector("details"))
     $("work-content").querySelector("details").open = true;
   $("work-preview").hidden = state.finished;
@@ -281,19 +300,15 @@ function renderWork(focus = false) {
   const lastRun = state.workspace?.history.findLast(
     (entry) => entry.kind === "run",
   );
-  if (art)
-    paintInterior(art, inside ?? selected, active?.title ?? "", lastRun?.value);
-  if (active && evidenceScroll !== undefined) {
-    const panel = $("work-content").querySelector(".evidence");
-    panel.scrollTop = lastAction ? panel.scrollHeight : evidenceScroll;
-  }
+  if (art && active) {
+    const value = isStale(state.workspace, lastRun) ? undefined : lastRun?.value;
+    paintFixture(art, {kind: fixtureKind(active), room: sceneRoom(inside), repaired: active.completed, tested: value !== undefined, active: value === "Active" || (typeof value === "string" && value.startsWith("Open ·"))});
+  } else if (art) paintInterior(art, inside ?? selected);
+  const roomArt = $("work-content").querySelector(".room-art");
+  if (roomArt && inside) paintRoom(roomArt, {room: sceneRoom(inside), fixtures: roomTasks(inside)[roomView].filter(Boolean).slice(0, 2).map((task) => ({kind: fixtureKind(task), repaired: task.completed, active: false, tested: false}))});
+
   if (focus) {
     $("work-title").focus({ preventScroll: true });
-    if (matchMedia("(max-width: 720px)").matches)
-      $("work-title").scrollIntoView({
-        block: "start",
-        behavior: reduced ? "instant" : "smooth",
-      });
   } else if (activeIntent || activeControl) {
     const replacement = [
       ...document.querySelectorAll("[data-intent],[data-control]"),
@@ -366,23 +381,31 @@ function directionsTo(site) {
     .join(", ");
 }
 
+function fixtureKind(task) {
+  const key = task?.id?.endsWith("-entry-system") ? "entry-system" : task?.id?.split("-").at(-1);
+  return ({light:"lamp", chime:"chime", fan:"fan", gauge:"gauge", clock:"clock", reader:"reader", "entry-system":"door", house:"supply"})[key] || (/light|lamp/i.test(task?.title ?? "") ? "lamp" : "console");
+}
+function sceneRoom(site) {
+  return site?.tier === "home" ? ["porch", "kitchen", "workshop", "supply"][roomView] : "public";
+}
+function roomTasks(site) {
+  const tasks = state.cases.filter((task) => task.siteId === site.id);
+  const byKey = (key) => tasks.find((task) => task.id === `${site.id}-${key}`);
+  return site.tier === "home" ? [["light", "chime", "entry-system"], ["fan", "gauge", "air-system"], ["clock", "reader", "message-system"], ["house"]].map((keys) => keys.map(byKey)) : [tasks];
+}
 function jobsBody(site) {
   const tasks = state.cases.filter((task) => task.siteId === site.id);
-  const rows = tasks
-    .map((task) => {
-      const holder = state.players.find(
-        (player) => player?.seat === task.claim?.seat,
-      );
-      const status = task.completed
-        ? "Repaired"
-        : holder
-          ? `${holder.name} is working here`
-          : task.available
-            ? "Available"
-            : "Locked";
-      return `<li class="case"><div><h3>${text(task.title)}</h3><small>${text(`Level ${task.level} · ${task.points} ${task.points === 1 ? "pt" : "pts"} · ${status}`)}</small></div>${button(task.completed ? "Done" : holder ? "In use" : task.available ? "Start" : "Locked", { type: "start", caseId: task.id }, { disabled: !task.available || Boolean(holder), style: "primary" })}</li>`;
-    })
-    .join("");
+  const taskByKey = (key) => tasks.find((task) => task.id === `${site.id}-${key}`);
+  const groups = roomTasks(site);
+  const labels = site.tier === "home" ? [taskByKey("light")?.title.replace(/ light$/, ""), taskByKey("fan")?.title.replace(/ fan$/, ""), taskByKey("clock")?.title.replace(/ clock$/, ""), "House supply"] : [site.name];
+  roomView = Math.min(roomView, groups.length - 1);
+  const rooms = groups.length > 1 ? `<nav class="room-switch" aria-label="Rooms">${labels.map((label, index) => `<button type="button" data-room="${index}" aria-pressed="${index === roomView}">${text(label)}</button>`).join("")}</nav>` : "";
+  const rows = groups[roomView].filter(Boolean).map((task) => {
+    const holder = state.players.find((player) => player?.seat === task.claim?.seat);
+    const status = task.completed ? `Repaired · +${task.points}` : holder ? `${holder.name} is working here` : task.available ? `Repair · ${task.points} ${task.points === 1 ? "pt" : "pts"}` : "Locked";
+    const icon = /lamp|light/i.test(task.title) ? "lamp" : /fan|vent/i.test(task.title) ? "fan" : /chime|bell/i.test(task.title) ? "bell" : /clock/i.test(task.title) ? "clock" : /room/i.test(task.title) ? "room" : "tool";
+    return `<li class="case"><button class="fixture ${icon} ${task.completed ? "fixed" : ""}" data-intent="${text(JSON.stringify({type:"start", caseId:task.id}))}" ${!task.available || holder ? "disabled" : ""}><span class="fixture-art" aria-hidden="true"></span><strong>${text(task.title)}</strong><small>${text(status)}</small></button></li>`;
+  }).join("");
   const message = site.restored
     ? site.effect
     : site.tier === "home"
@@ -390,7 +413,7 @@ function jobsBody(site) {
       : state.you.certified
         ? "Choose a repair. Other players can work on a different job here."
         : "Finish your home repairs to start a job here.";
-  return `<div class="work-body"><p>${text(message)}</p><ul class="cases">${rows}</ul></div>`;
+  return `<div class="work-body room-body">${rooms}<div class="room-scene"><canvas class="room-art" width="480" height="264" aria-hidden="true"></canvas><ul class="fixtures">${rows}</ul></div><p>${text(message)}</p></div>`;
 }
 
 function repairBody(task) {
@@ -441,7 +464,9 @@ function repairBody(task) {
   const expiry = workspace.claimExpiresAt
     ? `<p id="claim-clock" class="claim-clock" data-expires="${Number(workspace.claimExpiresAt)}"></p>`
     : "";
-  return `<div class="work-body"><div class="repair-intro"><p>${text(task.symptom)}</p><p class="promise">${text(task.promise)}</p></div>${sections}<div class="evidence" aria-label="Evidence"><h3>Evidence</h3>${evidence}${history ? `<ul class="evidence-list">${history}</ul>` : "<p>Run a test or inspect a part to see its output.</p>"}</div><div class="step change"><h3>Change a setting</h3>${controls}</div><div class="repair-footer">${button("Verify repair", { type: "verify" }, { style: "primary" })}${button("Undo change", { type: "undo" }, { disabled: !workspace.undoAvailable })}</div>${expiry}</div>`;
+  const latest = workspace.history.findLast((entry) => entry.kind === "run" || entry.kind === "inspect");
+  const latestValue = latest ? (typeof latest.value === "string" ? latest.value : JSON.stringify(latest.value, null, 2)) : "Run a test to see what happens.";
+  return `<div class="work-body bench"><div class="repair-intro"><p>${text(task.symptom)}</p><p class="promise">${text(task.promise)}</p></div><div class="latest" aria-live="polite"><strong>${latest ? text(latest.label) : "Latest result"}${latest && isStale(workspace, latest) ? " · before setting change" : ""}</strong><pre>${text(latestValue)}</pre></div>${sections}<div class="step change"><h3>Change a setting</h3>${controls}</div><div class="repair-footer">${button("Verify repair", { type: "verify" }, { style: "primary" })}${button("Undo change", { type: "undo" }, { disabled: !workspace.undoAvailable })}</div><p class="verify-feedback" aria-live="polite"></p><details class="evidence"><summary>Evidence &amp; earlier results</summary>${evidence}${history ? `<ul class="evidence-list">${history}</ul>` : "<p>Run a test or inspect a part to see its output.</p>"}</details>${expiry}</div>`;
 }
 
 async function request(path, method = "GET", data) {
@@ -496,6 +521,10 @@ async function send(command) {
         audio.cue("failed");
     }
     showStatus(result.message, !result.ok);
+    if (command.type === "verify" && result.ok && !result.state?.workspace)
+      window.scrollTo({ top: 0, behavior: "instant" });
+    else if (command.type === "verify" && !result.ok)
+      document.querySelector(".verify-feedback")?.scrollIntoView({block: "nearest", behavior: "instant"});
   } catch {
     $("connection").textContent = "Trying to reconnect";
     showStatus(
@@ -599,6 +628,7 @@ $("export-seat").addEventListener("click", () => {
 $("game").addEventListener("click", (event) => {
   const selected = event.target.closest("button");
   if (!selected) return;
+  if (selected.dataset.room !== undefined) { roomView = Number(selected.dataset.room); $("game").dataset.transition = "enter"; renderWork(); document.querySelector(`[data-room="${roomView}"]`)?.focus({preventScroll:true}); return; }
   audio.resume();
   if (selected.dataset.intent) send(JSON.parse(selected.dataset.intent));
   if (selected.id === "door") openDoor();
