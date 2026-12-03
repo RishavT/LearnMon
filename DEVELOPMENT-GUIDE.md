@@ -63,13 +63,14 @@ Use the [game-product-lead skill](.agents/skills/game-product-lead/SKILL.md) aft
 Codex discovers these skills from the repository’s `.agents/skills/` directory. Read the applicable guides and use LearnMon’s player-experience and release checks when applying their advice.
 
 - [game-ui-ux](.agents/skills/game-ui-ux/SKILL.md) for HUDs, menus, focus, navigation, and readable layouts.
+- [game-ui-feedback](.agents/skills/game-ui-feedback/SKILL.md) when choosing a layout or reviewing what a composed screen draws attention to and what players see after acting.
 - [create-game-assets](.agents/skills/create-game-assets/SKILL.md) for asset direction, sourcing, provenance, and in-game validation.
 - [game-feel](.agents/skills/game-feel/SKILL.md) for input feedback, animation timing, and readable consequences.
 - [audio-design](.agents/skills/audio-design/SKILL.md) for sound cues, music transitions, and mix.
 
-The four folders come from [awesome-gamedev-agent-skills at commit `c6ca6c41c839b68319ffc08430b99ab768debc32`](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/tree/c6ca6c41c839b68319ffc08430b99ab768debc32/skills/disciplines). They retain the upstream [Apache 2.0 license](.agents/skills/LICENSE) and [attribution notice](.agents/skills/NOTICE).
+The four imported skills come from [awesome-gamedev-agent-skills at commit `c6ca6c41c839b68319ffc08430b99ab768debc32`](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/tree/c6ca6c41c839b68319ffc08430b99ab768debc32/skills/disciplines). They retain the upstream [Apache 2.0 license](.agents/skills/LICENSE) and [attribution notice](.agents/skills/NOTICE).
 
-To update the skills, choose an upstream commit, review changes to all four folders and the upstream licensing files, and copy each complete folder with its file modes. Update the commit here and verify that a fresh checkout discovers all four skills and includes their referenced files.
+To update the imported skills, choose an upstream commit, review changes to all four folders and the upstream licensing files, and copy each complete folder with its file modes. Update the commit here and verify that a fresh checkout discovers all four skills and includes their referenced files.
 
 ## Debugging Trail review and release
 
