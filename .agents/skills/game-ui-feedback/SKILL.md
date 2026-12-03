@@ -24,6 +24,8 @@ With a build, play at the target size with the intended input. In a clip, trace 
 
 Pick a short flow that answers the review question. Start from the player's entry point when testing onboarding. At normal speed, go from a cue to a touch action, its result, and the next decision. Include a failed action and retry if recovery or repeated effort is at issue.
 
+For a browser build, run the touch and viewport checks yourself. Capture the screen before any automatic scrolling and verify what changes after the tap. Use the [replay script and browser check](browser-check.md) to capture layout, focus, and reachability at normal and reduced heights. For a native build, replay the same sequence with the project's emulator or device tools when available.
+
 - Use a physical phone and the intended touch controls when available. Check whether taps land where expected, nearby controls take unintended taps, a thumb covers key feedback, or a recurring action takes a grip change or extra scrolling.
 - If the flow involves typing, check which controls remain reachable when the on-screen keyboard opens and after it closes. At screen edges, check for clipped controls and conflicts with system gestures. For browser games, check with the browser bars visible and collapsed. Try the supported orientations if layout or input changes with rotation.
 - Listen for cues that arrive late, go missing, or drown each other out. Check whether the outcome reads with audio muted. When motion matters, replay the relevant transition and try the game's motion setting if it has one.
