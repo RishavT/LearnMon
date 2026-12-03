@@ -30,6 +30,10 @@ let room;
 let state;
 let focusedSite;
 let roomView = 0;
+let porchSwitchOn = true;
+const porchDark = true;
+let porchCount = 0;
+let porchRings = 0;
 let busy = false;
 let requestingState = false;
 let zoom = matchMedia("(max-width: 720px)").matches;
@@ -307,10 +311,14 @@ function renderWork(focus = false) {
   );
   if (art && active) {
     const value = isStale(state.workspace, lastRun) ? undefined : lastRun?.value;
-    paintFixture(art, {kind: fixtureKind(active), room: sceneRoom(inside), repaired: active.completed, tested: value !== undefined, active: value === "Active" || (typeof value === "string" && value.startsWith("Open ·"))});
+    const kind = fixtureKind(active);
+    paintFixture(art, {kind, room: sceneRoom(inside), repaired: active.completed, tested: value !== undefined, count: kind === "chime" ? value : undefined, active: kind === "chime" ? value === 1 : value === "Active" || (typeof value === "string" && value.startsWith("Open ·"))});
   } else if (art) paintInterior(art, inside ?? selected);
   const roomArt = $("work-content").querySelector(".room-art");
-  if (roomArt && inside) paintRoom(roomArt, {room: sceneRoom(inside), fixtures: roomTasks(inside)[roomView].filter(Boolean).slice(0, 2).map((task) => ({kind: fixtureKind(task), repaired: task.completed, active: false, tested: false}))});
+  if (roomArt && inside) paintRoom(roomArt, {room: sceneRoom(inside), fixtures: roomTasks(inside)[roomView].filter(Boolean).slice(0, 2).map((task) => {
+    const kind = fixtureKind(task);
+    return {kind, repaired: task.completed, active: kind === "lamp" ? task.completed && porchDark && porchSwitchOn : kind === "chime" && task.completed && porchCount === 1, count: kind === "chime" ? porchCount : undefined, tested: false};
+  })});
 
   if (focus) {
     $("work-title").focus({ preventScroll: true });
@@ -407,7 +415,10 @@ function jobsBody(site) {
   const rooms = groups.length > 1 ? `<nav class="room-switch" aria-label="Rooms">${labels.map((label, index) => `<button type="button" data-room="${index}" aria-pressed="${index === roomView}">${text(label)}</button>`).join("")}</nav>` : "";
   const rows = groups[roomView].filter(Boolean).map((task) => {
     const holder = state.players.find((player) => player?.seat === task.claim?.seat);
-    const status = task.completed ? `Repaired · +${task.points}` : holder ? `${holder.name} is working here` : task.available ? `Repair · ${task.points} ${task.points === 1 ? "pt" : "pts"}` : "Locked";
+    const kind = fixtureKind(task);
+    const porchCountLabel = porchRings ? `1 visitor · ${porchRings} ${porchRings === 1 ? "ring" : "rings"}` : `${porchCount} ${porchCount === 1 ? "arrival" : "arrivals"}`;
+    const condition = roomView === 0 && site.tier === "home" && task.completed ? kind === "lamp" ? ` · ${porchDark && porchSwitchOn ? "Light on" : "Light off"}` : kind === "chime" ? ` · ${porchCountLabel}` : "" : "";
+    const status = task.completed ? `Repaired · +${task.points}${condition}` : holder ? `${holder.name} is working here` : task.available ? `Repair · ${task.points} ${task.points === 1 ? "pt" : "pts"}` : "Locked";
     const icon = /lamp|light/i.test(task.title) ? "lamp" : /fan|vent/i.test(task.title) ? "fan" : /chime|bell/i.test(task.title) ? "bell" : /clock/i.test(task.title) ? "clock" : /room/i.test(task.title) ? "room" : "tool";
     return `<li class="case"><button class="fixture ${icon} ${task.completed ? "fixed" : ""}" data-intent="${text(JSON.stringify({type:"start", caseId:task.id}))}" ${!task.available || holder ? "disabled" : ""}><span class="fixture-art" aria-hidden="true"></span><strong>${text(task.title)}</strong><small>${text(status)}</small></button></li>`;
   }).join("");
@@ -418,7 +429,11 @@ function jobsBody(site) {
       : state.you.certified
         ? "Choose a repair. Other players can work on a different job here."
         : "Finish your home repairs to start a job here.";
-  return `<div class="work-body room-body">${rooms}<div class="room-scene"><canvas class="room-art" width="480" height="264" aria-hidden="true"></canvas><ul class="fixtures">${rows}</ul></div><p>${text(message)}</p></div>`;
+  const porch = site.tier === "home" && roomView === 0;
+  const chimeReady = porch && taskByKey("chime")?.completed;
+  const conditions = porch ? `<div class="porch-controls"><span>Dusk · sensor dark</span>${chimeReady ? `<button type="button" data-ring>Ring chime</button>` : ""}</div>` : "";
+  const switchControl = porch ? `<button class="wall-switch" type="button" data-porch-switch aria-pressed="${porchSwitchOn}">Wall switch: ${porchSwitchOn ? "on" : "off"}</button>` : "";
+  return `<div class="work-body room-body">${rooms}${conditions}<div class="room-scene"><canvas class="room-art" width="480" height="264" aria-hidden="true"></canvas>${switchControl}<ul class="fixtures">${rows}</ul></div><p>${text(message)}</p></div>`;
 }
 
 function repairBody(task) {
@@ -502,6 +517,12 @@ async function send(command) {
       result = await request("./api/action", "POST", body);
     } catch {
       result = await request("./api/action", "POST", body);
+    }
+    if (result.ok && command.type === "enter" && result.state?.you.siteId === `home-${result.state.you.seat}`) {
+      const chime = result.state.cases.find((task) => task.id === `home-${result.state.you.seat}-chime`);
+      porchCount = chime?.completed ? 1 : 0;
+      porchRings = 0;
+      roomView = 0;
     }
     const wasHistoryLength = state.workspace?.history.length ?? 0;
     lastAction = command.type;
@@ -633,6 +654,8 @@ $("export-seat").addEventListener("click", () => {
 $("game").addEventListener("click", (event) => {
   const selected = event.target.closest("button");
   if (!selected) return;
+  if (selected.hasAttribute("data-porch-switch")) { porchSwitchOn = !porchSwitchOn; $("game").dataset.transition = ""; renderWork(); document.querySelector("[data-porch-switch]")?.focus({preventScroll:true}); return; }
+  if (selected.hasAttribute("data-ring")) { porchCount = 1; porchRings++; audio.resume(); audio.cue("run"); $("game").dataset.transition = ""; renderWork(); document.querySelector("[data-ring]")?.focus({preventScroll:true}); return; }
   if (selected.dataset.room !== undefined) { roomView = Number(selected.dataset.room); $("game").dataset.transition = "enter"; renderWork(); document.querySelector(`[data-room="${roomView}"]`)?.focus({preventScroll:true}); return; }
   audio.resume();
   if (selected.dataset.intent) send(JSON.parse(selected.dataset.intent));
