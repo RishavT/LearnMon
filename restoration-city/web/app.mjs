@@ -148,7 +148,8 @@ function render(newState, options = {}) {
     $("game").dataset.transition = state.you.siteId ? "enter" : "outside";
   else if (previous && Boolean(previous.workspace) !== Boolean(state.workspace))
     $("game").dataset.transition = state.workspace ? "approach" : "return";
-  else $("game").dataset.transition = "";
+  else if (!previous || newState.revision !== previous.revision || options.forceWork)
+    $("game").dataset.transition = "";
   $("game").dataset.location = state.you.siteId ? "inside" : "outside";
   $("game").dataset.bench = state.workspace ? "open" : "closed";
   $("connection").textContent = "In room";
@@ -266,6 +267,10 @@ function renderWork(focus = false) {
   const active = state.cases.find(
     (task) => task.id === state.workspace?.caseId,
   );
+  if (active && inside?.tier === "home") {
+    const activeRoom = roomTasks(inside).findIndex((tasks) => tasks.includes(active));
+    if (activeRoom >= 0) roomView = activeRoom;
+  }
   const heading =
     active?.title || inside?.name || selected?.name || "Around town";
   const label = active
