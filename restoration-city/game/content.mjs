@@ -494,9 +494,13 @@ function homeCases([seat, roomA, roomB, roomC, limit, offset]) {
     occurrence(site, id, title, level, level, model, effect, {
       seat, prerequisites: requirements.map((requirement) => `${site}-${requirement}`),
     });
+  const arrivalChime = {
+    ...count("chime counter", 1),
+    promise: "Occupied means a visitor is here. Count each visit once. An existing record, an empty reading or an unreadable reading adds nothing.",
+  };
   return [
     record("light", `${roomA} light`, 1, switchSignal("light", "dark"), `The ${roomA.toLowerCase()} light follows its switch and sensor.`),
-    record("chime", `${roomA} chime`, 1, count("chime counter", 1), "The arrival chime counts one arrival."),
+    record("chime", `${roomA} chime`, 1, arrivalChime, "The arrival chime counts one arrival."),
     record("fan", `${roomB} fan`, 1, threshold("fan", limit, "°C", 1), "The fan runs at its set point."),
     record("gauge", `${roomB} gauge`, 1, calibrate("gauge", 2, -1, 30, 1), "The gauge matches its reference reading."),
     record("clock", `${roomC} clock`, 1, clock("clock", offset), "The clock reads local time."),
