@@ -38,6 +38,8 @@ let benchPanel = "menu";
 let benchControl;
 let benchCase;
 let verifyMessage = "";
+const reconnecting = "Trying to reconnect";
+const connectionLost = "Connection lost. Wait for the city to reconnect, then try again.";
 let recentRepair;
 let busy = false;
 let requestingState = false;
@@ -46,8 +48,6 @@ let reduced =
   stored("learnmon-city-motion") ??
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lastAction;
-let statusMessage = "";
-let statusError = false;
 const world = makeWorld($("map"), selectSite);
 
 function stored(key) {
@@ -83,11 +83,20 @@ function button(label, command, options = {}) {
 }
 
 function showStatus(message, error = false, localRepair = false) {
-  statusMessage = message || "";
-  statusError = error;
   $("status").textContent = message || "";
   $("status").classList.toggle("error", error);
   $("status").classList.toggle("local-repair", localRepair);
+  updateBenchFeedback();
+}
+
+function updateBenchFeedback() {
+  const feedback = document.querySelector(".verify-feedback");
+  if (!feedback) return;
+  const offline = $("connection").textContent === reconnecting;
+  const message = offline ? connectionLost : verifyMessage;
+  feedback.textContent = message;
+  feedback.classList.toggle("error", Boolean(message));
+  feedback.classList.toggle("reconnecting", offline);
 }
 
 function myHome() {
@@ -315,8 +324,7 @@ function renderWork(focus = false) {
         ? jobsBody(inside)
         : streetBody(selected);
   $("work-content").innerHTML = body;
-  const feedback = $("work-content").querySelector(".verify-feedback");
-  if (feedback) { feedback.textContent = verifyMessage; feedback.classList.toggle("error", Boolean(verifyMessage)); }
+  updateBenchFeedback();
   if (recurringDisclosure && $("work-content").querySelector("details"))
     $("work-content").querySelector("details").open = true;
   $("work-preview").hidden = state.finished;
@@ -581,22 +589,15 @@ async function send(command) {
       )
         audio.cue("failed");
     }
-    if (command.type === "verify") {
-      verifyMessage = result.ok ? "" : result.message;
-      const feedback = document.querySelector(".verify-feedback");
-      if (feedback) { feedback.textContent = verifyMessage; feedback.classList.toggle("error", Boolean(verifyMessage)); }
-    }
+    if (command.type === "verify") verifyMessage = result.ok ? "" : result.message;
     showStatus(result.message, !result.ok, repairedHomeFixture);
     if (command.type === "verify" && result.ok && !result.state?.workspace)
       window.scrollTo({ top: 0, behavior: "instant" });
     else if (command.type === "verify" && !result.ok)
       document.querySelector(".verify-feedback")?.scrollIntoView({block: "nearest", behavior: "instant"});
   } catch {
-    $("connection").textContent = "Trying to reconnect";
-    showStatus(
-      "Connection lost. Wait for the city to reconnect, then try again.",
-      true,
-    );
+    $("connection").textContent = reconnecting;
+    showStatus(connectionLost, true);
   } finally {
     lastAction = undefined;
     busy = false;
@@ -609,7 +610,7 @@ async function sync() {
   try {
     const result = await request("./api/state");
     if (result.ok && result.state && !busy) {
-      const wasOffline = $("connection").textContent === "Trying to reconnect";
+      const wasOffline = $("connection").textContent === reconnecting;
       render(result.state);
       if (wasOffline) showStatus("Reconnected.");
     } else if (!result.ok && !state) {
@@ -618,7 +619,10 @@ async function sync() {
         "Your saved seat is unavailable. Enter a room code to join.";
     }
   } catch {
-    if (state) $("connection").textContent = "Trying to reconnect";
+    if (state) {
+      $("connection").textContent = reconnecting;
+      updateBenchFeedback();
+    }
   } finally {
     requestingState = false;
   }
