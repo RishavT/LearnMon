@@ -41,3 +41,23 @@ All five fresh seats entered, opened the light, and verified it. They played 150
 | P28 Sam | 5 | 5 | 4 | 5 | 5 | 2 | N/O | 5 |
 
 Both first-repair thresholds missed by one seat. Every role chose another repair and reached the input cap. The lead kept the map and repair rules, gave the player an explicit way to rerun the same input after changing a setting, and moved the first service result beside the repaired fixture. The next round rates those same two moments with five fresh roles.
+
+## Round 3
+
+The final cohort played `9274cd5`. After an edit, the workbench offered to retest the last input and compare its earlier output with the new one. After Verify, the service and point appeared beside the fixture. Three seats completed a first repair and each used the retest. Jules and Denise noticed the light working when they returned. Miriam noticed the repair and point, then used the door job that opened after both fixtures were fixed. [Retest comparison](evidence/phone-playtest/round-3-retest.png) · [First repair return](evidence/phone-playtest/round-3-repaired-lamp.png)
+
+| Seat | U01 | U05 | U06 | U07 | G02 first | G06 first | U09 blocked | U09 success |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P05 Mika | 5 | 5 | 5 | 5 | N/O | N/O | N/O | N/O |
+| P07 Tam | N/O | N/O | N/O | N/O | N/O | N/O | N/O | N/O |
+| P18 Jules | 4 | 5 | 5 | 5 | 5 | 4 | N/O | 5 |
+| P24 Denise | 5 | 5 | 4 | 5 | 4 | 4 | 5 | 5 |
+| P26 Miriam | 5 | 5 | 4 | 5 | 5 | 2 | N/O | 5 |
+
+Mika opened two benches, wanted a short example, and stopped before running a test. Tam chose public exploration over entering home. Bike kiosk and Pharmacy opened with different headings and jobs over the same picture of two machines. Tam stopped after seeing that the second interior looked like the first. The remaining three played to the 30-input cap and chose the door repair after unlocking it. The diagnosis threshold passed (3/5). The all-five home requirement and first-repair payoff threshold fell short (4/5 and 2/5).
+
+## Phone preview decision
+
+The three rounds covered 15 fictional players, 397 inputs and 30 verified repairs. The final preview keeps the optional retest. After the last cohort, commit `3bd16ee` gave public interiors the same identifiers as their map buildings, with details such as the kiosk's bike rack and the pharmacy shelves. Those details also appear at the corresponding workbench. Touch replays verified both destinations and the same locked jobs, then checked the home lamp, evidence and scoring with a second browser on the host's private address. The 13 City tests passed. There was no fourth cohort. [Bike kiosk](evidence/phone-playtest/preview-bike-kiosk.png) · [Pharmacy](evidence/phone-playtest/preview-pharmacy.png)
+
+The personal phone preview is ready for a device trial. The full opening checkpoint remains open. The 360 × 640 and landscape checks needed deliberate scrolling in some workbench states. At 390 × 844 with a stale chime test, one swipe brings Verify into view. The small viewport typing check changed the viewport height, which leaves phone keyboard behavior and comfort to be checked on hardware. Human replay, transfer, and a four-person match still need observation. [Laptop hosting guide](../../restoration-city/README.md#play-on-your-phone)
