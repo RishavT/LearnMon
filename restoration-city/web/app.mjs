@@ -235,6 +235,15 @@ function renderWork(focus = false) {
     state.sites.find((site) => site.id === focusedSite) ||
     standingAt() ||
     myHome();
+  const door = $("door");
+  const doorHome = !state.you.siteId && selected?.id === standingAt()?.id
+    ? $("work-preview")
+    : $("door-location");
+  if (door.parentElement !== doorHome) {
+    const wasFocused = document.activeElement === door;
+    doorHome.append(door);
+    if (wasFocused) door.focus({ preventScroll: true });
+  }
   const active = state.cases.find(
     (task) => task.id === state.workspace?.caseId,
   );
@@ -267,7 +276,8 @@ function renderWork(focus = false) {
   $("work-content").innerHTML = body;
   if (recurringDisclosure && $("work-content").querySelector("details"))
     $("work-content").querySelector("details").open = true;
-  const art = $("work-content").querySelector("canvas");
+  $("work-preview").hidden = state.finished;
+  const art = $("work-preview").querySelector("canvas");
   const lastRun = state.workspace?.history.findLast(
     (entry) => entry.kind === "run",
   );
@@ -338,7 +348,7 @@ function streetBody(selected) {
   const info = selected
     ? `<p>${selected.restored ? text(selected.effect) : available ? `${available} ${available === 1 ? "job" : "jobs"} available.` : text(instruction)}</p>`
     : "";
-  return `<canvas class="work-illustration" width="330" height="134" aria-hidden="true"></canvas><div class="work-body">${info}${access ? `<p><strong>Walk:</strong> ${text(access)}.</p>` : ""}<details><summary>Public sites</summary><ul class="site-list">${rows}</ul></details></div>`;
+  return `<div class="work-body">${info}${access ? `<p><strong>Walk:</strong> ${text(access)}.</p>` : ""}<details><summary>Public sites</summary><ul class="site-list">${rows}</ul></details></div>`;
 }
 
 function directionsTo(site) {
@@ -380,7 +390,7 @@ function jobsBody(site) {
       : state.you.certified
         ? "Choose a repair. Other players can work on a different job here."
         : "Finish your home repairs to start a job here.";
-  return `<canvas class="work-illustration" width="330" height="134" aria-hidden="true"></canvas><div class="work-body"><p>${text(message)}</p><ul class="cases">${rows}</ul></div>`;
+  return `<div class="work-body"><p>${text(message)}</p><ul class="cases">${rows}</ul></div>`;
 }
 
 function repairBody(task) {
@@ -431,7 +441,7 @@ function repairBody(task) {
   const expiry = workspace.claimExpiresAt
     ? `<p id="claim-clock" class="claim-clock" data-expires="${Number(workspace.claimExpiresAt)}"></p>`
     : "";
-  return `<canvas class="work-illustration" width="330" height="134" aria-hidden="true"></canvas><div class="work-body"><div class="repair-intro"><p>${text(task.symptom)}</p><p class="promise">${text(task.promise)}</p></div>${sections}<div class="evidence" aria-label="Evidence"><h3>Evidence</h3>${evidence}${history ? `<ul class="evidence-list">${history}</ul>` : "<p>Run a test or inspect a part to see its output.</p>"}</div><div class="step change"><h3>Change a setting</h3>${controls}</div><div class="repair-footer">${button("Verify repair", { type: "verify" }, { style: "primary" })}${button("Undo change", { type: "undo" }, { disabled: !workspace.undoAvailable })}</div>${expiry}</div>`;
+  return `<div class="work-body"><div class="repair-intro"><p>${text(task.symptom)}</p><p class="promise">${text(task.promise)}</p></div>${sections}<div class="evidence" aria-label="Evidence"><h3>Evidence</h3>${evidence}${history ? `<ul class="evidence-list">${history}</ul>` : "<p>Run a test or inspect a part to see its output.</p>"}</div><div class="step change"><h3>Change a setting</h3>${controls}</div><div class="repair-footer">${button("Verify repair", { type: "verify" }, { style: "primary" })}${button("Undo change", { type: "undo" }, { disabled: !workspace.undoAvailable })}</div>${expiry}</div>`;
 }
 
 async function request(path, method = "GET", data) {

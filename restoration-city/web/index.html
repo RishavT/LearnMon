@@ -116,7 +116,7 @@
                 <span id="world-label">CITY MAP</span
                 ><strong id="nearby">Find your home</strong>
               </div>
-              <button id="zoom" type="button" aria-pressed="false">Zoom</button>
+              <div class="world-actions"><span id="door-location"></span><button id="zoom" type="button" aria-pressed="false">Zoom</button></div>
             </div>
             <div id="effects-notice" role="status" class="world-notice"></div>
             <div id="map-frame" class="map-frame">
@@ -142,10 +142,7 @@
                 <kbd>Enter</kbd> Enter building
               </p>
               <div class="entry-controls">
-                <button id="ferry" type="button" hidden>Take the ferry</button
-                ><button id="door" type="button" class="primary" disabled>
-                  Enter building
-                </button>
+                <button id="ferry" type="button" hidden>Take the ferry</button>
               </div>
             </div>
           </section>
@@ -157,6 +154,10 @@
               role="status"
               aria-live="polite"
             ></div>
+            <div id="work-preview" class="work-preview">
+              <canvas class="work-illustration" width="330" height="134" aria-hidden="true"></canvas>
+              <button id="door" type="button" class="primary" disabled>Enter building</button>
+            </div>
             <div id="work-content"></div>
           </section>
         </div>
