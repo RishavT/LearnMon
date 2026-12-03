@@ -36,6 +36,10 @@ const styles = {
   "power-station": { roof: "#a9783e", mark: "ϟ" },
 };
 
+export function buildingStyle(siteId) {
+  return styles[siteId] ?? styles.cafe;
+}
+
 function random(seed) {
   let number = seed;
   return () => {
@@ -260,7 +264,7 @@ function drawCrossing(ctx) {
 
 function drawStructure(ctx, site, x, y, nearby, powered) {
   const p = palettes[site.tier] ?? palettes.quick;
-  const detail = styles[site.id] ?? styles.cafe;
+  const detail = buildingStyle(site.id);
   const large = [
     "ferry",
     "school",

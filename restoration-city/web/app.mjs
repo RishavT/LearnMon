@@ -315,10 +315,10 @@ function renderWork(focus = false) {
   if (art && active) {
     const value = isStale(state.workspace, lastRun) ? undefined : lastRun?.value;
     const kind = fixtureKind(active);
-    paintFixture(art, {kind, room: sceneRoom(inside), repaired: active.completed, tested: value !== undefined, count: kind === "chime" ? value : undefined, active: kind === "chime" ? value === 1 : value === "Active" || (typeof value === "string" && value.startsWith("Open ·"))});
+    paintFixture(art, {kind, room: sceneRoom(inside), site: inside, repaired: active.completed, tested: value !== undefined, count: kind === "chime" ? value : undefined, active: kind === "chime" ? value === 1 : value === "Active" || (typeof value === "string" && value.startsWith("Open ·"))});
   } else if (art) paintInterior(art, inside ?? selected);
   const roomArt = $("work-content").querySelector(".room-art");
-  if (roomArt && inside) paintRoom(roomArt, {room: sceneRoom(inside), fixtures: roomTasks(inside)[roomView].filter(Boolean).slice(0, 2).map((task) => {
+  if (roomArt && inside) paintRoom(roomArt, {room: sceneRoom(inside), site: inside, fixtures: roomTasks(inside)[roomView].filter(Boolean).slice(0, 2).map((task) => {
     const kind = fixtureKind(task);
     return {kind, repaired: task.completed, active: kind === "lamp" ? task.completed && porchDark && porchSwitchOn : kind === "chime" && task.completed && porchCount === 1, count: kind === "chime" ? porchCount : undefined, tested: false};
   })});

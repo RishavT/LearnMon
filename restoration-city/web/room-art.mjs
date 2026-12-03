@@ -1,3 +1,5 @@
+import { buildingStyle } from "./world.mjs";
+
 const INK = "#233d38";
 const SHADE = "#34514a";
 const METAL = "#668078";
@@ -108,6 +110,94 @@ function roomBackdrop(ctx, room) {
   rect(ctx, 0, 11, 480, 4, "#304c43");
 }
 
+function bikeRack(ctx) {
+  rect(ctx, 64, 170, 352, 8, "#354b47");
+  for (const [x, frame] of [[78, "#ce995c"], [194, "#9fb9a1"], [310, "#c58575"]]) {
+    ctx.save();
+    ctx.translate(x, 82);
+    ctx.strokeStyle = "#263b38";
+    ctx.lineWidth = 7;
+    for (const wheel of [18, 90]) {
+      ctx.beginPath();
+      ctx.arc(wheel, 53, 17, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    shape(ctx, frame, [15, 52], [41, 25], [74, 27], [91, 56], [48, 58], [40, 49], [77, 49], [70, 34], [44, 33], [23, 56]);
+    rect(ctx, 35, 21, 19, 5, "#344a43");
+    rect(ctx, 66, 19, 17, 4, "#344a43");
+    ctx.restore();
+  }
+}
+
+function stockedShelves(ctx, stock) {
+  const colors = ["#c19771", "#a7b7aa", "#dfc9a0", "#899e9b", "#b88f89"];
+  rect(ctx, 44, 49, 392, 124, "#3a514c");
+  for (const y of [91, 137]) {
+    for (let col = 0; col < 14; col++) {
+      const x = 58 + col * 27;
+      const height = 14 + (col % 3) * 5;
+      const color = colors[col % colors.length];
+      if (stock === "bottles") {
+        rect(ctx, x + 5, y - height - 6, 9, 7, "#e0d7bb");
+        rect(ctx, x + 3, y - height, 13, height, color);
+        rect(ctx, x + 5, y - height + 5, 9, 4, "#eeebd4");
+      } else if (stock === "books") {
+        rect(ctx, x, y - height, 13, height, color);
+        rect(ctx, x + 3, y - height + 5, 3, 10, "#e3ceaa");
+      } else {
+        rect(ctx, x - 2, y - height, 21, height, color);
+        rect(ctx, x + 6, y - height, 4, height, "#7c7160");
+      }
+    }
+    rect(ctx, 42, y, 396, 6, "#95806a");
+  }
+}
+
+function publicBackdrop(ctx, site) {
+  const { roof, mark } = buildingStyle(site.id);
+  rect(ctx, 0, 28, 480, 164, `${roof}78`);
+  if (site.id === "bike-kiosk") {
+    bikeRack(ctx);
+  } else if (site.id === "pharmacy" || site.id === "library" || site.id === "parcel-locker") {
+    const stock = { pharmacy: "bottles", library: "books", "parcel-locker": "boxes" }[site.id];
+    stockedShelves(ctx, stock);
+  } else if (site.id === "flower-shop" || site.id === "greenhouse") {
+    windowFrame(ctx, 151, 40, 178, 99);
+    for (const x of [48, 85, 181, 241, 301, 393, 434]) plant(ctx, x, 159 + x % 19);
+  } else if (site.id === "cafe" || site.id === "kitchen") {
+    rect(ctx, 47, 133, 386, 40, "#7e6d58");
+    rect(ctx, 42, 130, 396, 6, "#d0ae81");
+    for (const x of [74, 126, 177, 273, 324, 376]) {
+      rect(ctx, x, 112, 18, 18, "#c3b39a");
+      rect(ctx, x + 19, 116, 6, 8, "#a5896e");
+    }
+  } else if (site.id === "ferry" || site.id === "train-depot") {
+    windowFrame(ctx, 149, 39, 182, 108);
+    rect(ctx, 46, 151, 388, 8, "#304a49");
+    rect(ctx, 49, 164, 382, 5, site.id === "ferry" ? "#759e99" : "#c3a687");
+  } else if (site.id === "school" || site.id === "clinic" || site.id === "radio") {
+    rect(ctx, 147, 55, 186, 85, "#405753");
+    rect(ctx, 154, 62, 172, 71, roof);
+    for (const y of [78, 93, 108]) rect(ctx, 184, y, 113, 3, "#e0d0b3");
+  } else {
+    for (const x of [60, 151, 242, 333]) {
+      rect(ctx, x, 53, 75, 116, "#354f4d");
+      rect(ctx, x + 6, 61, 63, 100, roof);
+      rect(ctx, x + 15, 71, 45, 36, "#adc3af");
+      rect(ctx, x + 33, 97, 14, 3, "#425650");
+    }
+  }
+  rect(ctx, 219, 28, 42, 32, "#304943");
+  rect(ctx, 223, 30, 34, 26, roof);
+  ctx.save();
+  ctx.fillStyle = "#f6e5bc";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 22px system-ui";
+  ctx.fillText(mark, 240, 44);
+  ctx.restore();
+}
+
 function lamp(ctx, active) {
   rect(ctx, -5, -34, 10, 13, INK);
   rect(ctx, -18, -25, 36, 7, INK);
@@ -203,11 +293,12 @@ function porchLightSpill(ctx) {
   shape(ctx, floorLight, [58, 199], [244, 199], [319, 264], [0, 264]);
 }
 
-export function paintRoom(canvas, { room, fixtures = [] }) {
+export function paintRoom(canvas, { room, fixtures = [], site }) {
   const ctx = canvas.getContext("2d");
   ctx.save();
   ctx.scale(canvas.width / 480, canvas.height / 264);
   roomBackdrop(ctx, room);
+  if (room === "public" && site) publicBackdrop(ctx, site);
   if (room === "porch" && fixtures.some(({ kind, active }) => kind === "lamp" && active))
     porchLightSpill(ctx);
   const positions = fixtures.length === 1 ? [240] : [120, 360];
@@ -222,6 +313,7 @@ export function paintFixture(canvas, fixture) {
   ctx.save();
   ctx.translate(0, -52);
   roomBackdrop(ctx, fixture.room);
+  if (fixture.room === "public" && fixture.site) publicBackdrop(ctx, fixture.site);
   ctx.restore();
   rect(ctx, 0, 0, 480, 110, "#142c2c45");
   rect(ctx, 178, 0, 124, 110, "#434f42");
