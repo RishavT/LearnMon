@@ -118,12 +118,19 @@ function lamp(ctx, active) {
   rect(ctx, -12, 15, 24, 6, INK);
 }
 
-function chime(ctx, active) {
+function chime(ctx, active, count) {
   rect(ctx, -21, -26, 42, 51, INK);
   rect(ctx, -17, -22, 34, 42, "#7c6e58");
   rect(ctx, -13, -17, 26, 26, "#b89b70");
   for (let x = -9; x <= 7; x += 8) rect(ctx, x, -12, 3, 16, "#685d50");
-  rect(ctx, -6, 11, 12, 6, active ? LIGHT : "#4f6258");
+  rect(ctx, -8, 10, 16, 9, active ? "#576546" : "#4f6258");
+  if (count === 1) {
+    rect(ctx, -1, 11, 3, 7, LIGHT);
+    rect(ctx, -3, 12, 3, 2, LIGHT);
+    rect(ctx, 25, -7, 4, 6, LIGHT);
+    rect(ctx, 32, -12, 4, 14, "#edc581");
+    rect(ctx, 39, -16, 4, 22, "#c6a06f");
+  }
 }
 
 function roundFixture(ctx, kind, active) {
@@ -158,7 +165,7 @@ function terminal(ctx, kind, active) {
 }
 
 function drawFixture(ctx, x, y, fixture = {}, scale = 1) {
-  const { kind, repaired, active } = fixture;
+  const { kind, repaired, active, count } = fixture;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
@@ -173,7 +180,7 @@ function drawFixture(ctx, x, y, fixture = {}, scale = 1) {
     rect(ctx, -63, -63, 126, 126, spill);
   }
   if (kind === "lamp") lamp(ctx, active);
-  else if (kind === "chime" || kind === "bell") chime(ctx, active);
+  else if (kind === "chime" || kind === "bell") chime(ctx, active, count);
   else if (["fan", "clock", "gauge"].includes(kind)) roundFixture(ctx, kind, active);
   else terminal(ctx, kind, active);
   if (repaired) {
@@ -183,11 +190,26 @@ function drawFixture(ctx, x, y, fixture = {}, scale = 1) {
   ctx.restore();
 }
 
+function porchLightSpill(ctx) {
+  const wallLight = ctx.createRadialGradient(122, 127, 10, 122, 127, 225);
+  wallLight.addColorStop(0, "#ffcf818f");
+  wallLight.addColorStop(0.48, "#ffc77d53");
+  wallLight.addColorStop(1, "#ffc77d00");
+  rect(ctx, 0, 29, 347, 178, wallLight);
+  const floorLight = ctx.createRadialGradient(150, 205, 12, 150, 205, 175);
+  floorLight.addColorStop(0, "#ffc7749c");
+  floorLight.addColorStop(0.5, "#ffd08255");
+  floorLight.addColorStop(1, "#ffd08200");
+  shape(ctx, floorLight, [58, 199], [244, 199], [319, 264], [0, 264]);
+}
+
 export function paintRoom(canvas, { room, fixtures = [] }) {
   const ctx = canvas.getContext("2d");
   ctx.save();
   ctx.scale(canvas.width / 480, canvas.height / 264);
   roomBackdrop(ctx, room);
+  if (room === "porch" && fixtures.some(({ kind, active }) => kind === "lamp" && active))
+    porchLightSpill(ctx);
   const positions = fixtures.length === 1 ? [240] : [120, 360];
   fixtures.slice(0, 2).forEach((fixture, index) => drawFixture(ctx, positions[index], 117, fixture));
   ctx.restore();
