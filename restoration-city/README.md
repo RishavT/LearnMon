@@ -6,29 +6,29 @@ This build is a playtest. The release notes list the verified setups and the rem
 
 ## Run the Linux host
 
-Download the Linux x86-64 AppImage and its matching `.sha256` file from the [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.2.0). In your download folder:
+Download the Linux x86-64 AppImage and its matching `.sha256` file from the [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.3.0). In your download folder:
 
 ```sh
-sha256sum -c LearnMon-City-v0.2.0-linux-x64.AppImage.sha256
-chmod +x LearnMon-City-v0.2.0-linux-x64.AppImage
+sha256sum -c LearnMon-City-v0.3.0-linux-x64.AppImage.sha256
+chmod +x LearnMon-City-v0.3.0-linux-x64.AppImage
 ```
 
 Double-click the AppImage or run it with no arguments in a terminal. Choose local play or a trusted private-network address. The launcher opens the join link in your browser. Keep the host terminal open during the match and press Ctrl+C there to stop it. If your system cannot mount the AppImage with FUSE, run:
 
 ```sh
-./LearnMon-City-v0.2.0-linux-x64.AppImage --appimage-extract-and-run
+./LearnMon-City-v0.3.0-linux-x64.AppImage --appimage-extract-and-run
 ```
 
 You can also pass the host options shown below directly to the AppImage. Add `--help` to see them.
 
 ### Use the tar archive
 
-Download the Linux x86-64 archive and `SHA256SUMS` from the same [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.2.0). From the download folder:
+Download the Linux x86-64 archive and `SHA256SUMS` from the same [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.3.0). From the download folder:
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf LearnMon-City-v0.2.0-linux-x64.tar.gz
-cd LearnMon-City-v0.2.0-linux-x64
+tar -xzf LearnMon-City-v0.3.0-linux-x64.tar.gz
+cd LearnMon-City-v0.3.0-linux-x64
 ./start-city
 ```
 
@@ -37,7 +37,7 @@ Open the address printed by the host. The bundle includes the Node runtime for t
 ## Play on your phone
 
 1. Connect the laptop and phone to the same trusted Wi-Fi network.
-2. On the laptop, run `./LearnMon-City-v0.2.0-linux-x64.AppImage` in a terminal. In the chooser, pick **Host on** beside the laptop's Wi-Fi address. Keep the terminal open.
+2. On the laptop, run `./LearnMon-City-v0.3.0-linux-x64.AppImage` in a terminal. In the chooser, pick **Host on** beside the laptop's Wi-Fi address. Keep the terminal open.
 3. Open the full **Join at** link from the terminal in your phone's browser. It includes the room code. Enter a name and join. You can play solo on the phone.
 
 With the tar archive, run `./start-city --host 0.0.0.0` on the laptop and choose the printed link that uses its Wi-Fi address. The `127.0.0.1` link is for the laptop. To listen on just the Wi-Fi interface, pass its address to `--host`. If the phone cannot connect, check that the Wi-Fi lets devices reach each other and that the laptop firewall permits TCP 27643 on its Wi-Fi interface.
@@ -51,6 +51,8 @@ For friends in other locations, use the host's address on a private VPN or overl
 ## Play and reconnect
 
 - Fix your appliance, room, and whole-house jobs. Your ten home repairs are worth 15 points.
+- Select a broken fixture to open its workbench. Choose **Run a test**, **Inspect the system**, or **Change a setting** to see that repair's choices. **Back** returns to the main actions and keeps your latest result. After changing a setting, you can retest the same input and compare the results before choosing **Verify repair**.
+- Once repaired, select the porch lamp to turn it on or off. Select the porch chime to ring it. On a keyboard, focus the fixture and press Enter or Space.
 - When your home is ready, travel to a shared site and select a public job. The other players can keep working at home. Run inputs, inspect the results, change what the evidence points to, and verify. A failed check gives you another chance to investigate.
 - A verified public job awards its points once to the player who holds its claim. The same repair advances the city total. Keep an eye on new routes and restored services other players open.
 - If your browser drops, return to the same address and port in the same browser profile to reclaim your seat.

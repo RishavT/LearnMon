@@ -32,9 +32,14 @@ let focusedSite;
 let roomView = 0;
 let porchSwitchOn = true;
 const porchDark = true;
-let porchCount = 0;
 let porchRings = 0;
 let retestComparison;
+let benchPanel = "menu";
+let benchControl;
+let benchCase;
+let benchMessage = "";
+const reconnecting = "Trying to reconnect";
+const connectionLost = "Connection lost. Wait for the city to reconnect, then try again.";
 let recentRepair;
 let busy = false;
 let requestingState = false;
@@ -43,8 +48,6 @@ let reduced =
   stored("learnmon-city-motion") ??
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lastAction;
-let statusMessage = "";
-let statusError = false;
 const world = makeWorld($("map"), selectSite);
 
 function stored(key) {
@@ -80,13 +83,21 @@ function button(label, command, options = {}) {
 }
 
 function showStatus(message, error = false, localRepair = false) {
-  statusMessage = message || "";
-  statusError = error;
   $("status").textContent = message || "";
   $("status").classList.toggle("error", error);
   $("status").classList.toggle("local-repair", localRepair);
+  if (state?.workspace && $("connection").textContent !== reconnecting && error) benchMessage = message || "";
+  updateBenchFeedback();
+}
+
+function updateBenchFeedback() {
   const feedback = document.querySelector(".verify-feedback");
-  if (feedback) { feedback.textContent = message || ""; feedback.classList.toggle("error", error); }
+  if (!feedback) return;
+  const offline = $("connection").textContent === reconnecting;
+  const message = offline ? connectionLost : benchMessage;
+  feedback.textContent = message;
+  feedback.classList.toggle("error", Boolean(message));
+  feedback.classList.toggle("reconnecting", offline);
 }
 
 function myHome() {
@@ -147,6 +158,10 @@ function openDoor() {
 function render(newState, options = {}) {
   const previous = state;
   if (previous && newState.revision < previous.revision) return;
+  if (!options.forceWork && previous && newState.you.nextSeq !== previous.you.nextSeq) {
+    retestComparison = undefined;
+    benchMessage = "";
+  }
   state = newState;
   $("join").hidden = true;
   $("game").hidden = false;
@@ -247,7 +262,12 @@ function render(newState, options = {}) {
         ? "restored"
         : "city";
   audio.setScreen(bed);
-  if (options.forceWork || !previous || newState.revision !== previous.revision)
+  const unchangedBench = previous?.workspace && state.workspace &&
+    previous.you.nextSeq === state.you.nextSeq && previous.finished === state.finished &&
+    JSON.stringify(previous.workspace) === JSON.stringify(state.workspace) &&
+    JSON.stringify(previous.cases.find((task) => task.id === previous.workspace.caseId)) ===
+      JSON.stringify(state.cases.find((task) => task.id === state.workspace.caseId));
+  if (options.forceWork || !previous || (newState.revision !== previous.revision && !unchangedBench))
     renderWork(options.focus);
   return restored.length > 0;
 }
@@ -278,6 +298,7 @@ function renderWork(focus = false) {
     const activeRoom = roomTasks(inside).findIndex((tasks) => tasks.includes(active));
     if (activeRoom >= 0) roomView = activeRoom;
   }
+  if (benchCase !== active?.id) { benchCase = active?.id; benchPanel = "menu"; benchControl = undefined; benchMessage = ""; }
   const heading =
     active?.title || inside?.name || selected?.name || "Around town";
   const label = active
@@ -292,6 +313,7 @@ function renderWork(focus = false) {
       : "";
   const activeIntent = document.activeElement?.dataset.intent;
   const activeControl = document.activeElement?.dataset.control;
+  const activeChoice = document.activeElement?.dataset.settingChoice;
   const recurringDisclosure = $("work-content").querySelector("details")?.open;
   $("work-heading").innerHTML =
     `<p>${text(label)}</p><div><h2 tabindex="-1" id="work-title">${text(heading)}</h2>${exit}</div>`;
@@ -303,8 +325,7 @@ function renderWork(focus = false) {
         ? jobsBody(inside)
         : streetBody(selected);
   $("work-content").innerHTML = body;
-  const feedback = $("work-content").querySelector(".verify-feedback");
-  if (feedback) { feedback.textContent = statusMessage; feedback.classList.toggle("error", statusError); }
+  updateBenchFeedback();
   if (recurringDisclosure && $("work-content").querySelector("details"))
     $("work-content").querySelector("details").open = true;
   $("work-preview").hidden = state.finished;
@@ -320,11 +341,13 @@ function renderWork(focus = false) {
   const roomArt = $("work-content").querySelector(".room-art");
   if (roomArt && inside) paintRoom(roomArt, {room: sceneRoom(inside), site: inside, fixtures: roomTasks(inside)[roomView].filter(Boolean).slice(0, 2).map((task) => {
     const kind = fixtureKind(task);
-    return {kind, repaired: task.completed, active: kind === "lamp" ? task.completed && porchDark && porchSwitchOn : kind === "chime" && task.completed && porchCount === 1, count: kind === "chime" ? porchCount : undefined, tested: false};
+    return {kind, repaired: task.completed, operable: inside.tier === "home" && roomView === 0 && task.completed && (kind === "lamp" || kind === "chime"), active: kind === "lamp" ? task.completed && porchDark && porchSwitchOn : kind === "chime" && task.completed, count: kind === "chime" ? (task.completed ? 1 : 0) : undefined, tested: false};
   })});
 
   if (focus) {
     $("work-title").focus({ preventScroll: true });
+  } else if (activeChoice !== undefined) {
+    document.querySelector(`[data-setting-choice="${activeChoice}"]`)?.focus({preventScroll:true});
   } else if (activeIntent || activeControl) {
     const replacement = [
       ...document.querySelectorAll("[data-intent],[data-control]"),
@@ -419,11 +442,14 @@ function jobsBody(site) {
   const rows = groups[roomView].filter(Boolean).map((task) => {
     const holder = state.players.find((player) => player?.seat === task.claim?.seat);
     const kind = fixtureKind(task);
-    const porchCountLabel = porchRings ? `1 visitor · ${porchRings} ${porchRings === 1 ? "ring" : "rings"}` : `${porchCount} ${porchCount === 1 ? "arrival" : "arrivals"}`;
+    const porchCountLabel = porchRings ? `1 visitor · ${porchRings} ${porchRings === 1 ? "ring" : "rings"}` : "1 arrival";
     const condition = roomView === 0 && site.tier === "home" && task.completed ? kind === "lamp" ? `${porchDark && porchSwitchOn ? "Lighting the doorstep" : "Light off"}` : kind === "chime" ? `${porchCountLabel}` : "" : "";
     const status = task.completed ? `${recentRepair === task.id ? "Just repaired" : "Repaired"} · +${task.points}` : holder ? `${holder.name} is working here` : task.available ? `Repair · ${task.points} ${task.points === 1 ? "pt" : "pts"}` : "Locked";
     const icon = /lamp|light/i.test(task.title) ? "lamp" : /fan|vent/i.test(task.title) ? "fan" : /chime|bell/i.test(task.title) ? "bell" : /clock/i.test(task.title) ? "clock" : /room/i.test(task.title) ? "room" : "tool";
-    return `<li class="case"><button class="fixture ${icon} ${task.completed ? "fixed" : ""}" data-intent="${text(JSON.stringify({type:"start", caseId:task.id}))}" ${!task.available || holder ? "disabled" : ""}><span class="fixture-art" aria-hidden="true"></span><strong>${text(task.title)}</strong>${condition ? `<small class="fixture-service">${text(condition)}</small>` : ""}<small>${text(status)}</small></button></li>`;
+    const service = site.tier === "home" && roomView === 0 && task.completed && (kind === "lamp" || kind === "chime");
+    const action = service ? (kind === "lamp" ? "data-porch-switch" : "data-ring") : `data-intent="${text(JSON.stringify({type:"start", caseId:task.id}))}"`;
+    const affordance = service ? (kind === "lamp" ? `Switch light ${porchSwitchOn ? "off" : "on"}` : "Ring chime") : "";
+    return `<li class="case"><button class="fixture ${icon} ${task.completed ? "fixed" : ""}" ${action} ${service && kind === "lamp" ? `aria-pressed="${porchSwitchOn}"` : ""} ${!service && (!task.available || holder) ? "disabled" : ""}><span class="fixture-art" aria-hidden="true"></span>${affordance ? `<strong class="fixture-action">${text(affordance)}</strong>` : ""}<strong class="fixture-title">${text(task.title)}</strong>${condition ? `<small class="fixture-service">${text(condition)}</small>` : ""}<small>${text(status)}</small></button></li>`;
   }).join("");
   const message = site.restored
     ? site.effect
@@ -433,44 +459,21 @@ function jobsBody(site) {
         ? "Choose a repair. Other players can work on a different job here."
         : "Finish your home repairs to start a job here.";
   const porch = site.tier === "home" && roomView === 0;
-  const chimeReady = porch && taskByKey("chime")?.completed;
-  const conditions = porch ? `<div class="porch-controls"><span>Dusk · sensor dark</span>${chimeReady ? `<button type="button" data-ring>Ring chime</button>` : ""}</div>` : "";
-  const switchControl = porch ? `<button class="wall-switch" type="button" data-porch-switch aria-pressed="${porchSwitchOn}">Wall switch: ${porchSwitchOn ? "on" : "off"}</button>` : "";
-  return `<div class="work-body room-body">${rooms}${conditions}<div class="room-scene"><canvas class="room-art" width="480" height="264" aria-hidden="true"></canvas>${switchControl}<ul class="fixtures">${rows}</ul></div><p>${text(message)}</p></div>`;
+  const conditions = porch ? `<div class="porch-controls"><span>Dusk · sensor dark</span></div>` : "";
+  return `<div class="work-body room-body">${rooms}${conditions}<div class="room-scene"><canvas class="room-art" width="480" height="264" aria-hidden="true"></canvas><ul class="fixtures">${rows}</ul></div><p>${text(message)}</p></div>`;
 }
 
-function repairBody(task) {
-  const { workspace } = state;
-  const sections = [
-    [
-      "Run a test",
-      workspace.inputs
-        .map((input) => button(input.label, { type: "run", inputId: input.id }))
-        .join(""),
-    ],
-    [
-      "Inspect the system",
-      workspace.views
-        .map((view) => button(view.label, { type: "inspect", viewId: view.id }))
-        .join(""),
-    ],
-  ]
-    .map(
-      ([title, actions]) =>
-        `<div class="step"><h3>${title}</h3><div class="actions">${actions}</div></div>`,
-    )
-    .join("");
-  const controls = workspace.controls
-    .map((control) => {
-      const options = control.choices
-        .map(
-          (item) =>
-            `<option value="${text(JSON.stringify(item.value))}" ${Object.is(item.value, workspace.settings[control.id]) ? "selected" : ""}>${text(item.label)}</option>`,
-        )
-        .join("");
-      return `<label>${text(control.label)}<select data-control="${text(control.id)}">${options}</select></label>`;
-    })
-    .join("");
+function benchPanelBody(workspace) {
+  const testActions = workspace.inputs.map((input) => button(input.label, { type: "run", inputId: input.id })).join("");
+  const inspectActions = workspace.views.map((view) => button(view.label, { type: "inspect", viewId: view.id })).join("");
+  const quickVerify = retestComparison?.caseId === workspace.caseId ? button("Verify repair", {type:"verify"}, {style:"primary"}) : "";
+  const selectedControl = workspace.controls.find((control) => control.id === benchControl);
+  const controls = selectedControl
+    ? `<div class="panel-heading"><button type="button" data-setting-back>Back</button><h3>${text(selectedControl.label)}</h3>${quickVerify}</div><div class="setting-options">${selectedControl.choices.map((item, index) => `<button type="button" data-setting-choice="${index}" aria-pressed="${Object.is(item.value, workspace.settings[selectedControl.id])}">${text(item.label)}${Object.is(item.value, workspace.settings[selectedControl.id]) ? " · selected" : ""}</button>`).join("")}</div>`
+    : `<div class="setting-list">${workspace.controls.map((control) => {
+        const current = control.choices.find((item) => Object.is(item.value, workspace.settings[control.id]));
+        return `<button type="button" data-setting="${text(control.id)}">${text(control.label)}<small>${text(current?.label ?? "")}</small></button>`;
+      }).join("")}</div>`;
   const history = workspace.history
     .slice(-8)
     .map((entry) => {
@@ -484,20 +487,33 @@ function repairBody(task) {
   const evidence = workspace.evidence?.length
     ? `<ul class="verification-evidence">${workspace.evidence.map((item) => `<li>${item.observed ? "✓" : "○"} ${text(item.label)}</li>`).join("")}</ul>`
     : "";
+  const panelNames = {test: "Run a test", inspect: "Inspect the system", change: "Change a setting", history: "Evidence & earlier results"};
+  const observed = workspace.history.some((entry) => entry.kind === "run" || entry.kind === "inspect");
+  const menuButton = (panel) => `<button type="button" ${panel === "test" && !observed ? 'class="primary"' : ""} data-bench-panel="${panel}">${panelNames[panel]}</button>`;
+  const menu = `<div class="bench-menu">${menuButton("test")}${menuButton("inspect")}${menuButton("change")}${button("Verify repair", {type:"verify"}, {style:observed ? "primary" : ""})}${menuButton("history")}${button("Undo change", {type:"undo"}, {disabled: !workspace.undoAvailable})}</div>`;
+  const panelContent = {test: `<div class="actions">${testActions}</div>`, inspect: `<div class="actions">${inspectActions}</div>`, change: controls, history: `${evidence}${history ? `<ul class="evidence-list">${history}</ul>` : "<p>Run a test or inspect a part to see its output.</p>"}`};
+  return benchPanel === "menu" ? menu : benchPanel === "change" && selectedControl ? controls : `<div class="panel-heading"><button type="button" data-bench-panel="menu">Back</button><h3>${panelNames[benchPanel]}</h3>${quickVerify}</div>${panelContent[benchPanel]}`;
+}
+
+function repairBody(task) {
+  const { workspace } = state;
   const expiry = workspace.claimExpiresAt
     ? `<p id="claim-clock" class="claim-clock" data-expires="${Number(workspace.claimExpiresAt)}"></p>`
     : "";
   const latest = workspace.history.findLast((entry) => entry.kind === "run" || entry.kind === "inspect");
   const valueText = (value) => typeof value === "string" ? value : JSON.stringify(value, null, 2);
   const latestValue = latest ? valueText(latest.value) : "Run a test to see what happens.";
+  const observationCount = workspace.history.filter((entry) => entry.kind === "run" || entry.kind === "inspect").length;
+  const observation = latest ? `<strong class="observation-id">Observation ${observationCount} · ${text(latest.label)}${isStale(workspace, latest) ? " · before setting change" : ""}</strong>` : `<strong>Latest result</strong>`;
   const lastRun = workspace.history.findLast((entry) => entry.kind === "run");
   const lastInput = workspace.inputs.find((input) => input.id === workspace.lastInputId);
   const staleRun = lastRun && lastInput && isStale(workspace, lastRun);
-  const retest = staleRun ? `<div class="retest"><span>Last test: ${text(lastRun.label)} · ${text(valueText(lastRun.value))} before setting change</span>${button(`Retest ${lastInput.label}`, {type:"retest"}, {style:"primary"})}</div>` : "";
+  const retest = staleRun ? button(`Retest ${lastInput.label}`, {type:"retest"}, {style:"primary"}) : "";
   const comparison = retestComparison?.caseId === task.id && !staleRun
     ? `<div class="comparison"><strong>${text(retestComparison.label)}</strong><div><span>Before<pre>${text(valueText(retestComparison.before))}</pre></span><span>Now<pre>${text(valueText(retestComparison.after))}</pre></span></div></div>`
     : "";
-  return `<div class="work-body bench"><div class="repair-intro"><p>${text(task.symptom)}</p><p class="promise">${text(task.promise)}</p></div><div class="latest" aria-live="polite">${comparison ? comparison : `<strong>${latest ? text(latest.label) : "Latest result"}${latest && isStale(workspace, latest) ? " · before setting change" : ""}</strong><pre>${text(latestValue)}</pre>${retest}`}</div>${sections}<div class="step change"><h3>Change a setting</h3>${controls}</div><div class="repair-footer">${button("Verify repair", { type: "verify" }, { style: "primary" })}${button("Undo change", { type: "undo" }, { disabled: !workspace.undoAvailable })}</div><p class="verify-feedback" aria-live="polite"></p><details class="evidence"><summary>Evidence &amp; earlier results</summary>${evidence}${history ? `<ul class="evidence-list">${history}</ul>` : "<p>Run a test or inspect a part to see its output.</p>"}</details>${expiry}</div>`;
+  const priorRun = staleRun && latest !== lastRun ? `<div class="prior-run"><strong>Last test: ${text(lastRun.label)} · before setting change</strong><pre>${text(valueText(lastRun.value))}</pre></div>` : "";
+  return `<div class="work-body bench"><div class="repair-intro"><p>${text(task.symptom)}</p><p class="promise">${text(task.promise)}</p></div><div class="latest" aria-live="polite">${observation}${comparison || `<pre>${text(latestValue)}</pre>${priorRun}`}<p class="verify-feedback" aria-live="polite"></p></div><section class="bench-actions" aria-label="Repair actions">${retest ? `<div class="quick-retest">${retest}</div>` : ""}<div class="panel-content">${benchPanelBody(workspace)}</div>${expiry}</section></div>`;
 }
 
 async function request(path, method = "GET", data) {
@@ -537,19 +553,18 @@ async function send(command) {
       result = await request("./api/action", "POST", body);
     }
     if (result.ok && command.type === "enter" && result.state?.you.siteId === `home-${result.state.you.seat}`) {
-      const chime = result.state.cases.find((task) => task.id === `home-${result.state.you.seat}-chime`);
-      porchCount = chime?.completed ? 1 : 0;
       porchRings = 0;
       roomView = 0;
     }
     const wasHistoryLength = state.workspace?.history.length ?? 0;
+    if (result.ok) benchMessage = "";
     if (retest && result.ok) {
       const actual = result.state?.workspace?.history.at(-1);
       retestComparison = actual?.kind === "run" ? {
         caseId: previousTask.id, label: lastRun.label,
         before: lastRun.value, after: actual.value,
       } : undefined;
-    } else if (["run", "inspect", "edit", "undo", "start", "release"].includes(command.type)) {
+    } else if (result.ok && ["run", "inspect", "edit", "undo", "start", "release"].includes(command.type)) {
       retestComparison = undefined;
     }
     const repairedHomeFixture = command.type === "verify" && result.ok &&
@@ -584,11 +599,8 @@ async function send(command) {
     else if (command.type === "verify" && !result.ok)
       document.querySelector(".verify-feedback")?.scrollIntoView({block: "nearest", behavior: "instant"});
   } catch {
-    $("connection").textContent = "Trying to reconnect";
-    showStatus(
-      "Connection lost. Wait for the city to reconnect, then try again.",
-      true,
-    );
+    $("connection").textContent = reconnecting;
+    showStatus(connectionLost, true);
   } finally {
     lastAction = undefined;
     busy = false;
@@ -601,7 +613,7 @@ async function sync() {
   try {
     const result = await request("./api/state");
     if (result.ok && result.state && !busy) {
-      const wasOffline = $("connection").textContent === "Trying to reconnect";
+      const wasOffline = $("connection").textContent === reconnecting;
       render(result.state);
       if (wasOffline) showStatus("Reconnected.");
     } else if (!result.ok && !state) {
@@ -610,7 +622,10 @@ async function sync() {
         "Your saved seat is unavailable. Enter a room code to join.";
     }
   } catch {
-    if (state) $("connection").textContent = "Trying to reconnect";
+    if (state) {
+      $("connection").textContent = reconnecting;
+      updateBenchFeedback();
+    }
   } finally {
     requestingState = false;
   }
@@ -686,8 +701,43 @@ $("export-seat").addEventListener("click", () => {
 $("game").addEventListener("click", (event) => {
   const selected = event.target.closest("button");
   if (!selected) return;
+  if (selected.dataset.setting !== undefined) {
+    benchControl = selected.dataset.setting;
+    document.querySelector(".panel-content").innerHTML = benchPanelBody(state.workspace);
+    document.querySelector(".panel-content").scrollTop = 0;
+    document.querySelector("[data-setting-back]")?.focus({preventScroll:true});
+    return;
+  }
+  if (selected.hasAttribute("data-setting-back")) {
+    const previous = benchControl;
+    benchControl = undefined;
+    document.querySelector(".panel-content").innerHTML = benchPanelBody(state.workspace);
+    const target = [...document.querySelectorAll("[data-setting]")].find((el) => el.dataset.setting === previous);
+    const panel = document.querySelector(".panel-content");
+    if (target) { panel.scrollTop = Math.max(0, target.offsetTop - panel.offsetTop - 52); target.focus({preventScroll:true}); }
+    return;
+  }
+  if (selected.dataset.settingChoice !== undefined) {
+    const control = state.workspace.controls.find((item) => item.id === benchControl);
+    const choice = control?.choices[Number(selected.dataset.settingChoice)];
+    if (choice && !Object.is(choice.value, state.workspace.settings[control.id])) {
+      audio.resume();
+      send({type:"edit", controlId:control.id, value:choice.value});
+    }
+    return;
+  }
+  if (selected.dataset.benchPanel) {
+    const previous = benchPanel;
+    benchPanel = selected.dataset.benchPanel;
+    benchControl = undefined;
+    document.querySelector(".panel-content").innerHTML = benchPanelBody(state.workspace);
+    document.querySelector(".panel-content").scrollTop = 0;
+    const focusPanel = benchPanel === "menu" ? previous : "menu";
+    document.querySelector(`[data-bench-panel="${focusPanel}"]`)?.focus({preventScroll:true});
+    return;
+  }
   if (selected.hasAttribute("data-porch-switch")) { porchSwitchOn = !porchSwitchOn; $("game").dataset.transition = ""; renderWork(); document.querySelector("[data-porch-switch]")?.focus({preventScroll:true}); return; }
-  if (selected.hasAttribute("data-ring")) { porchCount = 1; porchRings++; audio.resume(); audio.cue("run"); $("game").dataset.transition = ""; renderWork(); document.querySelector("[data-ring]")?.focus({preventScroll:true}); return; }
+  if (selected.hasAttribute("data-ring")) { porchRings++; audio.resume(); audio.cue("run"); $("game").dataset.transition = ""; renderWork(); document.querySelector("[data-ring]")?.focus({preventScroll:true}); return; }
   if (selected.dataset.room !== undefined) { recentRepair = undefined; roomView = Number(selected.dataset.room); $("game").dataset.transition = "enter"; renderWork(); document.querySelector(`[data-room="${roomView}"]`)?.focus({preventScroll:true}); return; }
   audio.resume();
   if (selected.dataset.intent) send(JSON.parse(selected.dataset.intent));

@@ -12,7 +12,11 @@ Keep this guide current when playtests, implementation, or releases establish a 
 
 Put an object’s natural interaction directly on the object wherever practical. For example, tapping a repaired lamp could toggle it, and tapping a chime could ring it.
 
-Implementation is deferred. Remind the user about this item the next time they discuss LearnMon, and wait for approval to start.
+Implemented for the Restoration City v0.3.0 phone preview. Choose the faulty lamp or chime to open its repair. After repair, use the lamp or chime directly in the room. Its attached label shows the working state and repair credit separately.
+
+### Debugging on a phone
+
+Keep the fixture picture, the repair question, and the current result in view as the player chooses an action. Use the action panel to open the available tests, inspections, and settings for that job, with a way back to the main actions. Keep the most recent observation and the player's edits when they move between those menus. The actual test inputs, evidence, and verification rules belong to the case.
 
 ## Quality review at every step
 
@@ -140,7 +144,9 @@ The [blind-player roster](docs/playtesting/blind-seats.md) can rehearse first im
 
 Use the [Restoration City gameplay and UI/UX rubrics](docs/playtesting/restoration-city-rubric.md) when planning and scoring playtests. Keep them out of the player’s materials during blind play. Record each selected question on the [1–5 score sheet](docs/playtesting/restoration-city-scores.csv) with the evidence for that rating.
 
-The phone playtest keeps the chosen fixture recognizable from the room to the bench and back. At the bench, label previous results after a setting change. Let the player rerun the same input and compare the two observed outputs. In the room, show the repaired fixture doing its job under the conditions present there. A visible lamp glow at dusk with the wall switch on is evidence of the repair in use. A point or repaired label confirms credit. Keep the next appliance available. The three fictional-seat rounds ended with four of five opening a home fixture and two of five recognizing their first repair in the room. The last build adds distinguishable public interiors after a player stopped at two places that looked alike. The next check is a real phone on the laptop’s Wi-Fi, including the first repair return and a visit to a public site. [Phone playtest record](docs/playtesting/restoration-city-phone.md)
+The v0.2.0 phone playtest kept the chosen fixture recognizable from the room to the bench and back. At the bench, label previous results after a setting change. Let the player rerun the same input and compare the two observed outputs. In the room, show the repaired fixture doing its job under the conditions present there. A visible lamp glow at dusk with the switch on is evidence of the repair in use. A point or repaired label confirms credit. Keep the next appliance available. The three fictional-seat rounds ended with four of five opening a home fixture and two of five recognizing their first repair in the room. The last build added distinguishable public interiors after a player stopped at two places that looked alike. [v0.2.0 phone playtest record](docs/playtesting/restoration-city-phone.md)
+
+The v0.3.0 phone preview adds direct use to the repaired lamp and chime and keeps the scene, question, and result visible while action choices change. A real retest can show Verify in the current menu. The review uses the same observation rules for all three fictional-player rounds and records whether players used a repaired fixture by choice. The next check is a real phone on the laptop’s Wi-Fi, including the first repair return and a visit to a public site. [Direct actions playtest record](docs/playtesting/restoration-city-actions.md)
 
 The four-human match is still due. The [repeat opening playtest](docs/playtesting/restoration-city-repeat-opening.md) holds the unaided opening checkpoint. Review the entry blocker and the outstanding human comfort report before selecting a build for that session. Give the host the manual, observe one unaided join and first repair, and gather replay, mastery, transfer, and route-fairness evidence. Compare points and time from each player’s home certification to see how much an early start matters. Include a recovery and a remote join from the setup players plan to use. Record the device and browser combinations separately from viewport tests. A production or store release still needs that evidence.
 
