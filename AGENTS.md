@@ -5,6 +5,7 @@ From design and implementation through playtesting and release review, ask “Wh
 For Debugging Trail, give each Tuxemon a recognizable identity. Let its name, appearance, movement, sound, and moves connect the problem it embodied in the wild to the ability it brings to the party. Use music, animation, and timing to make actions and transitions feel distinct, including choosing a companion from the backpack.
 Before a release, play through the changed player flow at normal speed and check that the controls, feedback, and consequences are clear. In Debugging Trail, check that multiline evidence can be read together and each animation helps explain its move.
 Read the applicable repository-local game development skills in `.agents/skills/` when designing, implementing, or reviewing changes to game UI, assets, game feel, or audio. The development guide lists when to use each skill.
+The game should look and feel like a game, not a website.
 Use `game-ui-feedback` when choosing a game UI layout and when reviewing the composed screen and flow in the build.
 At every substantive game development step, the owner must review every dimension in the development guide. A separate Sol reviewer must try to disprove the owner’s conclusions with evidence. Record the result, disagreements, and retests before advancing. Resolve material unanswered risks before release.
 For the restoration city, follow the brief, stage exits, and next task in DEVELOPMENT-GUIDE.md. Record what was tested, the result, and what the next contributor needs.
