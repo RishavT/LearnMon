@@ -1022,3 +1022,6 @@ body:has(#motion:checked) .game[data-transition="return"] .room-scene, body:has(
   .game[data-bench="open"] .work-preview, .game[data-bench="open"] .work-illustration { height:170px; }
   .game[data-bench="open"] .work-illustration { object-fit:cover; object-position:center; }
 }
+@media (max-width:720px) and (max-height:520px) and (orientation:portrait) {
+  .bench-menu { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}

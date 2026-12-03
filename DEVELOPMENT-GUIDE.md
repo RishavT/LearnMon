@@ -12,7 +12,11 @@ Keep this guide current when playtests, implementation, or releases establish a 
 
 Put an object’s natural interaction directly on the object wherever practical. For example, tapping a repaired lamp could toggle it, and tapping a chime could ring it.
 
-Implementation is deferred. Remind the user about this item the next time they discuss LearnMon, and wait for approval to start.
+In progress for the Restoration City v0.3.0 phone preview. An unrepaired fixture opens its repair. After repair, use the lamp or chime directly in the room. A fixture's working state and its repair credit are separate cues.
+
+### Debugging on a phone
+
+Keep the fixture picture, the repair question, and the current result in view as the player chooses an action. Use the action panel to open the available tests, inspections, and settings for that job, with a way back to the main actions. Keep the most recent observation and the player's edits when they move between those menus. The actual test inputs, evidence, and verification rules belong to the case.
 
 ## Quality review at every step
 
