@@ -17,6 +17,7 @@ For a learning claim, look for a prediction, a choice based on evidence and a ch
 
 ## Judgment the lead brings
 
+- **Learn the principle behind an example.** Ask what the player expected to see or do, then look for other moments where that expectation applies. When the player changes environment or activity, show a visible transition and make the destination clearly recognizable. Play the transition forward and back where a return is possible, including with reduced motion, and check whether players can recognize what they left, where they arrived and what they can do there.
 - **First-hand knowledge of play.** Name the choice that makes this game worth playing. Compare the same moment for a newcomer and a practiced player if both were tested. An expert deducing a sequence on the second try and a novice unable to read the clue face different problems. Improving clue legibility can preserve the deduction for both.
 - **Curiosity about the player's reasoning.** Be able to explain why a reasonable person tried the action that failed. Bring the designer the exact screen or turn, and ask what cue the team expected the player to use.
 - **Willingness to decide and reconsider.** Tell the producer what would move down the queue. Name the evidence that would reverse your call. If an artist has already built the effect, include its remaining cost and value alongside the other options. Past spending confers no release approval.

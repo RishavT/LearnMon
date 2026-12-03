@@ -6,43 +6,45 @@ This build is a playtest. The release notes list the verified setups and the rem
 
 ## Run the Linux host
 
-Download the Linux x86-64 AppImage and its matching `.sha256` file from the [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.1.0). In your download folder:
+Download the Linux x86-64 AppImage and its matching `.sha256` file from the [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.2.0). In your download folder:
 
 ```sh
-sha256sum -c LearnMon-City-v0.1.0-linux-x64.AppImage.sha256
-chmod +x LearnMon-City-v0.1.0-linux-x64.AppImage
+sha256sum -c LearnMon-City-v0.2.0-linux-x64.AppImage.sha256
+chmod +x LearnMon-City-v0.2.0-linux-x64.AppImage
 ```
 
 Double-click the AppImage or run it with no arguments in a terminal. Choose local play or a trusted private-network address. The launcher opens the join link in your browser. Keep the host terminal open during the match and press Ctrl+C there to stop it. If your system cannot mount the AppImage with FUSE, run:
 
 ```sh
-./LearnMon-City-v0.1.0-linux-x64.AppImage --appimage-extract-and-run
+./LearnMon-City-v0.2.0-linux-x64.AppImage --appimage-extract-and-run
 ```
 
 You can also pass the host options shown below directly to the AppImage. Add `--help` to see them.
 
 ### Use the tar archive
 
-Download the Linux x86-64 archive and `SHA256SUMS` from the same [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.1.0). From the download folder:
+Download the Linux x86-64 archive and `SHA256SUMS` from the same [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.2.0). From the download folder:
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf LearnMon-City-v0.1.0-linux-x64.tar.gz
-cd LearnMon-City-v0.1.0-linux-x64
+tar -xzf LearnMon-City-v0.2.0-linux-x64.tar.gz
+cd LearnMon-City-v0.2.0-linux-x64
 ./start-city
 ```
 
 Open the address printed by the host. The bundle includes the Node runtime for the host. Everyone plays in a browser. Keep the terminal open while the match is running.
 
-## Invite three friends
+## Play on your phone
 
-Use a trusted local network or a private network all players can already reach. The match supports up to four players. In the AppImage launcher, choose the address of that network. From a terminal, you can also start the AppImage or archive launcher with the address explicitly. For example, if the host's LAN address is `192.168.1.23`:
+1. Connect the laptop and phone to the same trusted Wi-Fi network.
+2. On the laptop, run `./LearnMon-City-v0.2.0-linux-x64.AppImage` in a terminal. In the chooser, pick **Host on** beside the laptop's Wi-Fi address. Keep the terminal open.
+3. Open the full **Join at** link from the terminal in your phone's browser. It includes the room code. Enter a name and join. You can play solo on the phone.
 
-```sh
-./start-city --host 192.168.1.23 --port 27643
-```
+With the tar archive, run `./start-city --host 0.0.0.0` on the laptop and choose the printed link that uses its Wi-Fi address. The `127.0.0.1` link is for the laptop. To listen on just the Wi-Fi interface, pass its address to `--host`. If the phone cannot connect, check that the Wi-Fi lets devices reach each other and that the laptop firewall permits TCP 27643 on its Wi-Fi interface.
 
-Send each friend the join link printed by the host. It includes the room code. Everyone opens the link and joins, including the host. Each player gets a different corner home. If a device cannot connect, check that it can reach the host on the network and that the host firewall permits TCP 27643 on that interface.
+## Invite friends
+
+Send the same join link to up to three friends on your network. Each player joins from their own browser and gets a corner home. The host can play from a browser too.
 
 For friends in other locations, use the host's address on a private VPN or overlay network. Bind the host to that address and invite friends who can reach it. A private VPN lets friends join without forwarding a router port. The package serves HTTP and is intended for trusted private connections. Keep the room code private. [Example private-network setup](https://tailscale.com/docs/features/sharing)
 
