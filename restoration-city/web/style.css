@@ -1032,3 +1032,8 @@ body:has(#motion:checked) .game[data-transition="return"] .room-scene, body:has(
 }
 .latest:has(.verify-feedback.reconnecting:not(:empty)) { display:flex; flex-direction:column; }
 .verify-feedback.reconnecting { order:-1; margin-bottom:.35rem; }
+.fixture .fixture-action { color:#173f2b; font-size:.86rem; line-height:1.15; }
+.fixture:has(.fixture-action) .fixture-title { font-size:.74rem; }
+.panel-heading h3 { flex:1; min-width:0; }
+.panel-heading .primary { min-height:44px; padding:.35rem .5rem; font-size:.76rem; }
+.observation-id { display:block; }

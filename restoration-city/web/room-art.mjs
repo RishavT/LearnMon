@@ -198,7 +198,7 @@ function publicBackdrop(ctx, site) {
   ctx.restore();
 }
 
-function lamp(ctx, active) {
+function lamp(ctx, active, operable) {
   rect(ctx, -5, -34, 10, 13, INK);
   rect(ctx, -18, -25, 36, 7, INK);
   shape(ctx, INK, [-20, -21], [20, -21], [16, 15], [11, 20], [-11, 20], [-16, 15]);
@@ -206,14 +206,23 @@ function lamp(ctx, active) {
   rect(ctx, -11, -10, 4, 17, active ? "#ffedb1" : "#769391");
   rect(ctx, -2, -16, 4, 27, active ? BRASS : "#395663");
   rect(ctx, -12, 15, 24, 6, INK);
+  if (operable) {
+    rect(ctx, 18, -8, 12, 22, INK);
+    rect(ctx, 20, -6, 8, 18, "#efdbac");
+    rect(ctx, 22, active ? -4 : 3, 4, 6, "#4d6753");
+  }
 }
 
-function chime(ctx, active, count) {
+function chime(ctx, active, count, operable) {
   rect(ctx, -21, -26, 42, 51, INK);
   rect(ctx, -17, -22, 34, 42, "#7c6e58");
   rect(ctx, -13, -17, 26, 26, "#b89b70");
   for (let x = -9; x <= 7; x += 8) rect(ctx, x, -12, 3, 16, "#685d50");
   rect(ctx, -8, 10, 16, 9, active ? "#576546" : "#4f6258");
+  if (operable) {
+    rect(ctx, 14, 7, 10, 12, INK);
+    rect(ctx, 16, 9, 6, 8, "#f4d58e");
+  }
   if (count === 1) {
     rect(ctx, -1, 11, 3, 7, LIGHT);
     rect(ctx, -3, 12, 3, 2, LIGHT);
@@ -255,7 +264,7 @@ function terminal(ctx, kind, active) {
 }
 
 function drawFixture(ctx, x, y, fixture = {}, scale = 1) {
-  const { kind, repaired, active, count } = fixture;
+  const { kind, repaired, active, count, operable } = fixture;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
@@ -269,8 +278,8 @@ function drawFixture(ctx, x, y, fixture = {}, scale = 1) {
     spill.addColorStop(1, "#ffdf8a00");
     rect(ctx, -63, -63, 126, 126, spill);
   }
-  if (kind === "lamp") lamp(ctx, active);
-  else if (kind === "chime" || kind === "bell") chime(ctx, active, count);
+  if (kind === "lamp") lamp(ctx, active, operable);
+  else if (kind === "chime" || kind === "bell") chime(ctx, active, count, operable);
   else if (["fan", "clock", "gauge"].includes(kind)) roundFixture(ctx, kind, active);
   else terminal(ctx, kind, active);
   if (repaired) {
