@@ -4,7 +4,15 @@ Restoration City is a debugging game for up to four players. Repair the systems 
 
 This build is a playtest. The release notes list the verified setups and the remaining playtest questions.
 
-## Run the Linux host
+## Play in your browser
+
+Open the private playtest link you received on your phone or computer. Sign in with the account that has access, then enter a name and join. See [how to play and reconnect](#play-and-reconnect).
+
+## Self-host v0.3.0 on Linux
+
+The v0.3.0 release has an AppImage and a portable archive if you want to run this older build on your own Linux host.
+
+### Use the AppImage
 
 Download the Linux x86-64 AppImage and its matching `.sha256` file from the [release](https://github.com/RishavT/LearnMon/releases/tag/city-v0.3.0). In your download folder:
 
@@ -34,7 +42,7 @@ cd LearnMon-City-v0.3.0-linux-x64
 
 Open the address printed by the host. The bundle includes the Node runtime for the host. Everyone plays in a browser. Keep the terminal open while the match is running.
 
-## Play on your phone
+### Join your Linux host from a phone
 
 1. Connect the laptop and phone to the same trusted Wi-Fi network.
 2. On the laptop, run `./LearnMon-City-v0.3.0-linux-x64.AppImage` in a terminal. In the chooser, pick **Host on** beside the laptop's Wi-Fi address. Keep the terminal open.
@@ -42,7 +50,7 @@ Open the address printed by the host. The bundle includes the Node runtime for t
 
 With the tar archive, run `./start-city --host 0.0.0.0` on the laptop and choose the printed link that uses its Wi-Fi address. The `127.0.0.1` link is for the laptop. To listen on just the Wi-Fi interface, pass its address to `--host`. If the phone cannot connect, check that the Wi-Fi lets devices reach each other and that the laptop firewall permits TCP 27643 on its Wi-Fi interface.
 
-## Invite friends
+### Invite friends to your Linux host
 
 Send the same join link to up to three friends on your network. Each player joins from their own browser and gets a corner home. The host can play from a browser too.
 
