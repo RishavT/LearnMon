@@ -6,6 +6,7 @@ import {
 import { makeWorld, paintInterior, seatColors } from "./world.mjs";
 import { routeBetween } from "./routes.mjs";
 import { paintRoom, paintFixture } from "./room-art.mjs";
+import { playRepairFlight, repairAwardFor, tallyIsVisible } from "./repair-award.mjs";
 
 const $ = (id) => document.getElementById(id);
 const audio = createCityAudio();
@@ -41,12 +42,12 @@ let benchMessage = "";
 const reconnecting = "Trying to reconnect";
 const connectionLost = "Connection lost. Wait for the city to reconnect, then try again.";
 let recentRepair;
+let pendingRepairFlight;
 let busy = false;
 let requestingState = false;
 let zoom = matchMedia("(max-width: 720px)").matches;
-let reduced =
-  stored("learnmon-city-motion") ??
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+let reduced = stored("learnmon-city-motion") ?? motionPreference.matches;
 let lastAction;
 const world = makeWorld($("map"), selectSite);
 
@@ -82,20 +83,69 @@ function button(label, command, options = {}) {
   return `<button type="button" class="${style}" data-intent="${intent}" ${disabled ? "disabled" : ""}>${text(label)}</button>`;
 }
 
-function showStatus(message, error = false, localRepair = false) {
+function showStatus(message, error = false) {
   $("status").textContent = message || "";
   $("status").classList.toggle("error", error);
-  $("status").classList.toggle("local-repair", localRepair);
   if (state?.workspace && $("connection").textContent !== reconnecting && error) benchMessage = message || "";
   updateBenchFeedback();
 }
 
+function ownTally() {
+  return $("players").querySelector(".player.me .player-points");
+}
+
+function showRepairTallyFallback() {
+  const fallback = $("status").querySelector(".repair-award-total");
+  if (!fallback) return;
+  fallback.hidden = tallyIsVisible(ownTally());
+  if (!fallback.hidden) fallback.textContent = `Your score ${state.you.points} pts`;
+}
+
+function settleRepairFlight() {
+  const flight = pendingRepairFlight;
+  if (!flight) return;
+  pendingRepairFlight = undefined;
+  flight.cancel?.();
+  const tally = ownTally();
+  if (tally) tally.textContent = `${state.you.points} pts`;
+  showRepairTallyFallback();
+}
+
+function sameRepairView(next, credited) {
+  return next.room === credited.room && next.you.seat === credited.you.seat &&
+    next.you.siteId === credited.you.siteId && next.you.nextSeq === credited.you.nextSeq &&
+    next.you.points === credited.you.points && next.finished === credited.finished;
+}
+
+function showRepairAward(award) {
+  const status = $("status");
+  const unit = award.points === 1 ? "point" : "points";
+  status.classList.remove("error");
+  status.innerHTML = `<div class="repair-award"><span><strong>Nice work!</strong> ${text(award.title)} repaired.</span><strong class="repair-award-amount">+${award.points} ${unit}</strong>${award.effect ? `<small>${text(award.effect)}</small>` : ""}<small class="repair-award-total" hidden></small></div>`;
+  const flight = pendingRepairFlight;
+  if (flight) {
+    flight.cancel = playRepairFlight({
+      fixture: $("work-content").querySelector(`[data-case-id="${CSS.escape(award.id)}"]`),
+      badge: status.querySelector(".repair-award-amount"),
+      tally: ownTally(),
+      points: award.points,
+      motion: !reduced && !motionPreference.matches,
+      settle: () => { if (pendingRepairFlight === flight) settleRepairFlight(); },
+    });
+    if (!flight.cancel) settleRepairFlight();
+  } else showRepairTallyFallback();
+}
+
 function updateBenchFeedback() {
-  const feedback = document.querySelector(".verify-feedback");
+  const latest = document.querySelector(".latest");
+  const feedback = latest?.querySelector(".verify-feedback");
   if (!feedback) return;
   const offline = $("connection").textContent === reconnecting;
   const message = offline ? connectionLost : benchMessage;
-  feedback.textContent = message;
+  const output = latest.querySelector(".latest-output");
+  if (offline && feedback.parentElement !== latest) latest.prepend(feedback);
+  if (!offline && feedback.parentElement !== output) output.append(feedback);
+  if (feedback.textContent !== message) feedback.textContent = message;
   feedback.classList.toggle("error", Boolean(message));
   feedback.classList.toggle("reconnecting", offline);
 }
@@ -163,6 +213,7 @@ function render(newState, options = {}) {
     benchMessage = "";
   }
   state = newState;
+  if (pendingRepairFlight && !sameRepairView(state, pendingRepairFlight.credited)) settleRepairFlight();
   $("join").hidden = true;
   $("game").hidden = false;
   $("export-seat").hidden = false;
@@ -204,7 +255,9 @@ function render(newState, options = {}) {
             : "Fixing home"
         : "Waiting for player";
       const name = player?.name || `${pos.toUpperCase()} home`;
-      return `<div class="player ${state.you.seat === pos ? "me" : ""}"><i style="--player:${seatColors[index]}">${pos.toUpperCase()}</i><div><strong>${text(name)}${state.you.seat === pos ? " (you)" : ""}</strong><small>${status}</small></div><b>${player?.points ?? 0} pts</b></div>`;
+      const own = state.you.seat === pos;
+      const points = own ? state.you.points - (pendingRepairFlight?.points ?? 0) : player?.points ?? 0;
+      return `<div class="player ${own ? "me" : ""}"><i style="--player:${seatColors[index]}">${pos.toUpperCase()}</i><div><strong>${text(name)}${own ? " (you)" : ""}</strong><small>${status}</small></div><b class="player-points">${points} pts</b></div>`;
     })
     .join("");
   const here = standingAt();
@@ -314,6 +367,7 @@ function renderWork(focus = false) {
   const activeIntent = document.activeElement?.dataset.intent;
   const activeControl = document.activeElement?.dataset.control;
   const activeChoice = document.activeElement?.dataset.settingChoice;
+  const headingFocused = document.activeElement === $("work-title");
   const recurringDisclosure = $("work-content").querySelector("details")?.open;
   $("work-heading").innerHTML =
     `<p>${text(label)}</p><div><h2 tabindex="-1" id="work-title">${text(heading)}</h2>${exit}</div>`;
@@ -344,7 +398,7 @@ function renderWork(focus = false) {
     return {kind, repaired: task.completed, operable: inside.tier === "home" && roomView === 0 && task.completed && (kind === "lamp" || kind === "chime"), active: kind === "lamp" ? task.completed && porchDark && porchSwitchOn : kind === "chime" && task.completed, count: kind === "chime" ? (task.completed ? 1 : 0) : undefined, tested: false};
   })});
 
-  if (focus) {
+  if (focus || headingFocused) {
     $("work-title").focus({ preventScroll: true });
   } else if (activeChoice !== undefined) {
     document.querySelector(`[data-setting-choice="${activeChoice}"]`)?.focus({preventScroll:true});
@@ -449,7 +503,7 @@ function jobsBody(site) {
     const service = site.tier === "home" && roomView === 0 && task.completed && (kind === "lamp" || kind === "chime");
     const action = service ? (kind === "lamp" ? "data-porch-switch" : "data-ring") : `data-intent="${text(JSON.stringify({type:"start", caseId:task.id}))}"`;
     const affordance = service ? (kind === "lamp" ? `Switch light ${porchSwitchOn ? "off" : "on"}` : "Ring chime") : "";
-    return `<li class="case"><button class="fixture ${icon} ${task.completed ? "fixed" : ""}" ${action} ${service && kind === "lamp" ? `aria-pressed="${porchSwitchOn}"` : ""} ${!service && (!task.available || holder) ? "disabled" : ""}><span class="fixture-art" aria-hidden="true"></span>${affordance ? `<strong class="fixture-action">${text(affordance)}</strong>` : ""}<strong class="fixture-title">${text(task.title)}</strong>${condition ? `<small class="fixture-service">${text(condition)}</small>` : ""}<small>${text(status)}</small></button></li>`;
+    return `<li class="case"><button class="fixture ${icon} ${task.completed ? "fixed" : ""}" data-case-id="${text(task.id)}" ${action} ${service && kind === "lamp" ? `aria-pressed="${porchSwitchOn}"` : ""} ${!service && (!task.available || holder) ? "disabled" : ""}><span class="fixture-art" aria-hidden="true"></span>${affordance ? `<strong class="fixture-action">${text(affordance)}</strong>` : ""}<strong class="fixture-title">${text(task.title)}</strong>${condition ? `<small class="fixture-service">${text(condition)}</small>` : ""}<small>${text(status)}</small></button></li>`;
   }).join("");
   const message = site.restored
     ? site.effect
@@ -495,10 +549,19 @@ function benchPanelBody(workspace) {
   return benchPanel === "menu" ? menu : benchPanel === "change" && selectedControl ? controls : `<div class="panel-heading"><button type="button" data-bench-panel="menu">Back</button><h3>${panelNames[benchPanel]}</h3>${quickVerify}</div>${panelContent[benchPanel]}`;
 }
 
+function claimCountdown(expiresAt) {
+  const seconds = Math.max(0, Math.ceil((Number(expiresAt) - Date.now()) / 1000));
+  return {
+    expiresSoon: seconds <= 20,
+    label: `Claim expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,
+  };
+}
+
 function repairBody(task) {
   const { workspace } = state;
-  const expiry = workspace.claimExpiresAt
-    ? `<p id="claim-clock" class="claim-clock" data-expires="${Number(workspace.claimExpiresAt)}"></p>`
+  const claim = workspace.claimExpiresAt ? claimCountdown(workspace.claimExpiresAt) : null;
+  const expiry = claim
+    ? `<p id="claim-clock" class="claim-clock${claim.expiresSoon ? " near-expiry" : ""}" data-expires="${Number(workspace.claimExpiresAt)}">${claim.label}</p>`
     : "";
   const latest = workspace.history.findLast((entry) => entry.kind === "run" || entry.kind === "inspect");
   const valueText = (value) => typeof value === "string" ? value : JSON.stringify(value, null, 2);
@@ -513,7 +576,9 @@ function repairBody(task) {
     ? `<div class="comparison"><strong>${text(retestComparison.label)}</strong><div><span>Before<pre>${text(valueText(retestComparison.before))}</pre></span><span>Now<pre>${text(valueText(retestComparison.after))}</pre></span></div></div>`
     : "";
   const priorRun = staleRun && latest !== lastRun ? `<div class="prior-run"><strong>Last test: ${text(lastRun.label)} · before setting change</strong><pre>${text(valueText(lastRun.value))}</pre></div>` : "";
-  return `<div class="work-body bench"><div class="repair-intro"><p>${text(task.symptom)}</p><p class="promise">${text(task.promise)}</p></div><div class="latest" aria-live="polite">${observation}${comparison || `<pre>${text(latestValue)}</pre>${priorRun}`}<p class="verify-feedback" aria-live="polite"></p></div><section class="bench-actions" aria-label="Repair actions">${retest ? `<div class="quick-retest">${retest}</div>` : ""}<div class="panel-content">${benchPanelBody(workspace)}</div>${expiry}</section></div>`;
+  const problem = `<div class="repair-intro"><div class="repair-prompt"><h3>What's wrong</h3><p>${text(task.symptom)}</p></div><div class="repair-prompt promise"><h3>How it should work</h3><p>${text(task.promise)}</p></div></div>`;
+  const readout = `<div class="bench-readout"><div class="latest" aria-live="polite">${observation}<div class="latest-output">${comparison || `<pre>${text(latestValue)}</pre>${priorRun}`}<p class="verify-feedback" aria-live="polite"></p></div></div>${expiry}</div>`;
+  return `<div class="work-body bench">${problem}${readout}<section class="bench-actions" aria-label="Repair actions">${retest ? `<div class="quick-retest">${retest}</div>` : ""}<div class="panel-content">${benchPanelBody(workspace)}</div></section></div>`;
 }
 
 async function request(path, method = "GET", data) {
@@ -542,9 +607,11 @@ async function send(command) {
     if (!lastRun || !state.workspace?.lastInputId || !isStale(state.workspace, lastRun)) return;
     command = { type: "run", inputId: state.workspace.lastInputId };
   }
-  const previousTask = state.cases.find((task) => task.id === state.workspace?.caseId);
+  settleRepairFlight();
+  const previous = state;
+  const previousTask = previous.cases.find((task) => task.id === previous.workspace?.caseId);
   busy = true;
-  const body = { ...command, seq: state.you.nextSeq };
+  const body = { ...command, seq: previous.you.nextSeq };
   try {
     let result;
     try {
@@ -556,7 +623,7 @@ async function send(command) {
       porchRings = 0;
       roomView = 0;
     }
-    const wasHistoryLength = state.workspace?.history.length ?? 0;
+    const wasHistoryLength = previous.workspace?.history.length ?? 0;
     if (result.ok) benchMessage = "";
     if (retest && result.ok) {
       const actual = result.state?.workspace?.history.at(-1);
@@ -567,11 +634,12 @@ async function send(command) {
     } else if (result.ok && ["run", "inspect", "edit", "undo", "start", "release"].includes(command.type)) {
       retestComparison = undefined;
     }
-    const repairedHomeFixture = command.type === "verify" && result.ok &&
-      previousTask?.seat === state.you.seat && previousTask.level === 1 &&
-      !previousTask.completed && result.state?.cases.find((task) => task.id === previousTask.id)?.completed;
-    if (repairedHomeFixture) recentRepair = previousTask.id;
+    const award = state === previous ? repairAwardFor(previous, result, body) : undefined;
+    if (award?.seat === previous.you.seat && award.level === 1) recentRepair = award.id;
     else if (result.ok && ["start", "leave"].includes(command.type)) recentRepair = undefined;
+    if (award && !reduced && !motionPreference.matches) {
+      pendingRepairFlight = { points: award.points, credited: result.state };
+    }
     lastAction = command.type;
     const focus =
       result.ok &&
@@ -585,20 +653,22 @@ async function send(command) {
       : null;
     const cue = { run: "run", edit: "change", undo: "undo" }[command.type];
     if (result.ok && cue) audio.cue(cue);
-    if (command.type === "verify" && !restored) {
-      if (result.ok) audio.cue("repaired");
-      else if (
+    if (award && !restored) audio.cue("repaired");
+    if (command.type === "verify" && !result.ok && !restored) {
+      if (
         result.state?.workspace?.history.length > wasHistoryLength &&
         result.state.workspace.history.at(-1)?.kind === "verify"
       )
         audio.cue("failed");
     }
-    showStatus(result.message, !result.ok, repairedHomeFixture);
     if (command.type === "verify" && result.ok && !result.state?.workspace)
       window.scrollTo({ top: 0, behavior: "instant" });
-    else if (command.type === "verify" && !result.ok)
+    if (award) showRepairAward(award);
+    else showStatus(command.type === "verify" && result.ok ? "" : result.message, !result.ok);
+    if (command.type === "verify" && !result.ok)
       document.querySelector(".verify-feedback")?.scrollIntoView({block: "nearest", behavior: "instant"});
   } catch {
+    settleRepairFlight();
     $("connection").textContent = reconnecting;
     showStatus(connectionLost, true);
   } finally {
@@ -738,7 +808,7 @@ $("game").addEventListener("click", (event) => {
   }
   if (selected.hasAttribute("data-porch-switch")) { porchSwitchOn = !porchSwitchOn; $("game").dataset.transition = ""; renderWork(); document.querySelector("[data-porch-switch]")?.focus({preventScroll:true}); return; }
   if (selected.hasAttribute("data-ring")) { porchRings++; audio.resume(); audio.cue("run"); $("game").dataset.transition = ""; renderWork(); document.querySelector("[data-ring]")?.focus({preventScroll:true}); return; }
-  if (selected.dataset.room !== undefined) { recentRepair = undefined; roomView = Number(selected.dataset.room); $("game").dataset.transition = "enter"; renderWork(); document.querySelector(`[data-room="${roomView}"]`)?.focus({preventScroll:true}); return; }
+  if (selected.dataset.room !== undefined) { settleRepairFlight(); recentRepair = undefined; roomView = Number(selected.dataset.room); $("game").dataset.transition = "enter"; renderWork(); document.querySelector(`[data-room="${roomView}"]`)?.focus({preventScroll:true}); return; }
   audio.resume();
   if (selected.dataset.intent) send(JSON.parse(selected.dataset.intent));
   if (selected.id === "door") openDoor();
@@ -822,9 +892,11 @@ for (const name of ["music", "effects"]) {
 $("motion").checked = reduced;
 $("motion").addEventListener("change", () => {
   reduced = $("motion").checked;
+  settleRepairFlight();
   save("learnmon-city-motion", reduced);
   if (state) render(state);
 });
+motionPreference.addEventListener("change", settleRepairFlight);
 
 makeWorld($("welcome-canvas")).render({
   map: {
@@ -847,10 +919,7 @@ setInterval(sync, 800);
 setInterval(() => {
   const clock = $("claim-clock");
   if (!clock) return;
-  const seconds = Math.max(
-    0,
-    Math.ceil((Number(clock.dataset.expires) - Date.now()) / 1000),
-  );
-  clock.textContent = `Claim expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  if (seconds <= 20) clock.style.color = "#913729";
+  const claim = claimCountdown(clock.dataset.expires);
+  if (clock.textContent !== claim.label) clock.textContent = claim.label;
+  clock.classList.toggle("near-expiry", claim.expiresSoon);
 }, 500);

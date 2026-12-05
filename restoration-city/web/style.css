@@ -568,12 +568,29 @@ main {
   border-radius: 6px;
 }
 .repair-intro {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  border: 1px solid #cdd7bf;
+  border-radius: 7px;
+  padding: 0.5rem 0.6rem;
+  background: #f0f3e8;
   font-size: 0.84rem;
+  line-height: 1.35;
 }
-.promise {
-  border-left: 3px solid var(--green);
-  padding-left: 0.5rem;
-  margin-top: 0.25rem;
+.repair-prompt {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.2rem;
+  min-height: 0;
+}
+.repair-prompt h3 {
+  color: #2d5641;
+  font-size: 0.8rem;
+}
+.repair-prompt.promise {
+  border-left: 1px solid #b9c7ad;
+  padding-left: 0.6rem;
 }
 .evidence {
   background: #243b31;
@@ -617,6 +634,7 @@ main {
   font-size: 0.74rem;
   color: var(--muted);
 }
+.claim-clock.near-expiry { color:#913729; }
 .status {
   min-height: 1.5em;
   margin: 0.43rem 0 0;
@@ -827,8 +845,10 @@ main {
 .bell .fixture-art { width:30px; height:34px; border-radius:50% 50% 4px 4px; background:#d4a85f; }
 .clock .fixture-art { border-radius:50%; background:linear-gradient(90deg,transparent 46%,#36564b 46% 54%,transparent 54%),linear-gradient(#e8dca7 46%,#36564b 46% 54%,#e8dca7 54%); }
 .fixed .fixture-art { border-color:#4b825b; }
-.latest { background:#243b31; color:#f5f4de; border-radius:7px; padding:.5rem .65rem; font-size:.8rem; }
+.latest { display:grid; grid-template-rows:auto minmax(0,1fr); background:#243b31; color:#f5f4de; border-radius:7px; padding:.5rem .65rem; font-size:.8rem; }
 .latest pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:.15rem 0 0; font: .78rem/1.35 ui-monospace,monospace; }
+.bench-readout { display:flex; flex-direction:column; min-height:0; gap:.2rem; }
+.bench-readout .latest { flex:1; min-height:0; }
 .evidence { max-height:none; }
 .evidence summary { cursor:pointer; min-height:32px; font-weight:700; }
 @media (max-width:720px), (max-height:500px) and (pointer:coarse) {
@@ -845,6 +865,10 @@ main {
   .phase small, .phase progress { display:none; }
   .players { display:flex; margin:0; padding:.25rem .55rem; gap:.3rem; background:#dce8d5; overflow:auto; }
   .player { display:flex; padding:.18rem .3rem; flex:0 0 auto; gap:.25rem; }
+  .player.me { order:-1; max-width:min(230px, 72%); }
+  .player.me > div { min-width:0; }
+  .player.me strong { display:block; }
+  .player.me i, .player.me b { flex:none; }
   .player small, .player:not(.me) div { display:none; }
   .player strong, .player b { font-size:.68rem; }
   .player i { width:19px; height:19px; }
@@ -953,7 +977,24 @@ body:has(#motion:checked) .game[data-transition="return"] .room-scene, body:has(
 .comparison > div { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
 .comparison span { color:#c9d9ba; font-size:.7rem; }
 .comparison pre { color:#fff; }
-.work > .status.local-repair { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+.repair-award { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.15rem .5rem; }
+.repair-award > small { flex-basis:100%; font-size:.75rem; }
+.repair-award-amount, .repair-award-flight {
+  border:1px solid #897044;
+  border-radius:999px;
+  padding:.17rem .55rem;
+  color:#342818;
+  background:#fae1a6;
+  font-weight:800;
+  white-space:nowrap;
+}
+.repair-award-flight {
+  position:fixed;
+  z-index:9;
+  pointer-events:none;
+  box-shadow:0 2px 4px #192f2666;
+  font-size:.9rem;
+}
 .fixture small { display:block; max-width:100%; overflow-wrap:anywhere; }
 .fixture-service { color:#264a32; font-weight:750; }
 
@@ -965,11 +1006,12 @@ body:has(#motion:checked) .game[data-transition="return"] .room-scene, body:has(
 .panel-heading { display:flex; align-items:center; gap:.55rem; margin-bottom:.4rem; }
 .panel-heading h3 { font-size:.85rem; }
 .panel-content { min-height:0; overflow:auto; overscroll-behavior:contain; }
+.panel-content:has(.panel-heading) { scroll-padding-top:50px; }
 .panel-content .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .panel-content .change { gap:.45rem; border:0; }
 .panel-content .change label { min-height:44px; }
 .panel-content .evidence-list pre { color:inherit; }
-.quick-retest button { width:100%; min-height:44px; }
+.quick-retest button { width:100%; min-height:44px; padding:.3rem .5rem; font-size:.82rem; line-height:1.2; }
 @media (max-width:720px), (max-height:500px) and (pointer:coarse) {
   body:has(.game[data-bench="open"]) { height:100svh; overflow:hidden; }
   body:has(.game[data-bench="open"]) main, .game[data-bench="open"], .game[data-bench="open"] .play-area { min-height:0; }
@@ -977,9 +1019,10 @@ body:has(#motion:checked) .game[data-transition="return"] .room-scene, body:has(
   .game[data-bench="open"] .play-area { flex:1; display:flex; }
   .game[data-bench="open"] .work { flex:1; min-height:0; display:flex; flex-direction:column; }
   .game[data-bench="open"] #work-content { flex:1; min-height:0; }
-  .game[data-bench="open"] .bench { height:100%; min-height:0; grid-template-rows:auto minmax(54px,auto) minmax(0,1fr); }
-  .game[data-bench="open"] .repair-intro { max-height:23svh; overflow:auto; }
-  .game[data-bench="open"] .latest { max-height:22svh; overflow:auto; }
+  .game[data-bench="open"] .bench { height:100%; min-height:0; grid-template-rows:auto minmax(54px,auto) minmax(170px,1fr); }
+  .game[data-bench="open"] .repair-intro { max-height:min(30svh, 13rem); }
+  .game[data-bench="open"] .bench-readout { max-height:22svh; }
+  .repair-prompt p, .latest-output { overflow:auto; overscroll-behavior:contain; }
   .game[data-bench="open"] .bench-actions { min-height:0; }
   .game[data-bench="open"] .panel-content { flex:1; }
   .game[data-bench="open"] .work > .status:not(:empty) { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }
@@ -990,8 +1033,8 @@ body:has(#motion:checked) .game[data-transition="return"] .room-scene, body:has(
   .game[data-bench="open"] .work-heading { padding:.2rem .55rem; }
   .game[data-bench="open"] .work-heading p { display:none; }
   .game[data-bench="open"] .work-preview, .game[data-bench="open"] .work-illustration { height:45px; }
-  .game[data-bench="open"] .bench { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr); }
-  .game[data-bench="open"] .repair-intro, .game[data-bench="open"] .latest { max-height:none; min-height:0; overflow:auto; }
+  .game[data-bench="open"] .bench { grid-template-columns:minmax(0,1.48fr) minmax(0,1fr); grid-template-rows:minmax(0,2.4fr) minmax(0,1fr); }
+  .game[data-bench="open"] .repair-intro, .game[data-bench="open"] .bench-readout { max-height:none; min-height:0; }
   .game[data-bench="open"] .bench-actions { grid-column:2; grid-row:1 / 3; }
 }
 @media (max-width:720px), (max-height:500px) and (pointer:coarse) {
@@ -1000,40 +1043,43 @@ body:has(#motion:checked) .game[data-transition="return"] .room-scene, body:has(
   .game[data-bench="open"] .work-preview, .game[data-bench="open"] .work-illustration { height:clamp(55px, 15svh, 128px); }
   .game[data-bench="open"] .panel-heading { position:sticky; top:0; z-index:1; background:var(--paper); }
 }
-@media (max-height:500px) and (orientation:landscape) {
-  .game[data-bench="open"] .work-preview, .game[data-bench="open"] .work-illustration { height:45px; }
-}
 .fixtures .case:nth-child(-n+2) .fixture::before { left:50%; right:auto; width:min(80px, 65%); transform:translateX(-50%); }
 .fixtures .case:nth-child(-n+2) .fixture::before { height:65px; }
 .panel-content { scrollbar-width:thin; scrollbar-color:#56775e #e3eadb; }
 .prior-run { border-top:1px solid #587064; margin-top:.35rem; padding-top:.35rem; }
-@media (max-width:720px) and (max-height:650px) {
+@media (max-width:720px) and (max-height:779px) {
   .game[data-bench="open"] .identity, .game[data-bench="open"] .players { display:none; }
+  .game[data-bench="open"] .work-heading p { display:none; }
 }
 .setting-list, .setting-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem; }
 .setting-list button, .setting-options button { min-height:44px; text-align:left; padding:.4rem .55rem; font-size:.78rem; overflow-wrap:anywhere; }
 .setting-list small { display:block; color:#526459; font-weight:500; }
 .setting-options [aria-pressed="true"] { background:#d5e7c9; border-color:#35674e; }
-@media (max-width:720px) and (max-height:650px) {
-  .game[data-bench="open"] .work-heading p { display:none; }
-  .game[data-bench="open"] .work-preview, .game[data-bench="open"] .work-illustration { height:55px; }
+@media (max-width:720px) and (orientation:portrait) {
+  .game[data-bench="open"] .work-preview, .game[data-bench="open"] .work-illustration { height:clamp(55px, 100svh - 674px, 170px); }
 }
 @media (max-width:720px) and (min-height:780px) and (orientation:portrait) {
-  .game[data-bench="open"] .work-preview, .game[data-bench="open"] .work-illustration { height:170px; }
   .game[data-bench="open"] .work-illustration { object-fit:cover; object-position:center; }
 }
-@media (max-width:720px) and (max-height:520px) and (orientation:portrait) {
+@media (max-width:720px) and (max-height:639px) and (orientation:portrait) {
   .game[data-bench="open"] .bench {
     grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
-    grid-template-rows:minmax(0,1.1fr) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
   }
-  .game[data-bench="open"] .repair-intro, .game[data-bench="open"] .latest { max-height:none; min-height:0; }
-  .game[data-bench="open"] .bench-actions { grid-column:2; grid-row:1 / 3; }
+  .game[data-bench="open"] .repair-intro { grid-column:1 / -1; max-height:38svh; padding-block:.35rem; }
+  .game[data-bench="open"] .bench-readout, .game[data-bench="open"] .bench-actions { max-height:none; min-height:0; }
   .panel-heading:has(.primary) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .panel-heading:has(.primary) h3 { grid-column:1 / -1; grid-row:1; overflow-wrap:anywhere; }
+  .panel-content:has(.panel-heading .primary) { scroll-padding-top:75px; }
 }
-.latest:has(.verify-feedback.reconnecting:not(:empty)) { display:flex; flex-direction:column; }
-.verify-feedback.reconnecting { order:-1; margin-bottom:.35rem; }
+@media (max-height:500px) and (orientation:landscape) {
+  .game[data-bench="open"] .work-preview, .game[data-bench="open"] .work-illustration { height:45px; }
+  .game[data-bench="open"] .repair-intro, .game[data-bench="open"] .latest { padding:.35rem .5rem; }
+  .latest .comparison { margin:0; padding:0; border-top:0; }
+  .latest .comparison > strong { display:none; }
+}
+.latest:has(> .verify-feedback.reconnecting) { grid-template-rows:auto auto minmax(0,1fr); }
+.verify-feedback.reconnecting { margin-bottom:.35rem; }
 .fixture .fixture-action { color:#173f2b; font-size:.86rem; line-height:1.15; }
 .fixture:has(.fixture-action) .fixture-title { font-size:.74rem; }
 .panel-heading h3 { flex:1; min-width:0; }
