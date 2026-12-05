@@ -8,6 +8,8 @@ This build is a playtest. The release notes list the verified setups and the rem
 
 Open the private playtest link you received on your phone or computer. Sign in with the account that has access, then enter a name and join. See [how to play and reconnect](#play-and-reconnect).
 
+<a name="run-the-linux-host"></a>
+
 ## Self-host v0.3.0 on Linux
 
 The v0.3.0 release has an AppImage and a portable archive if you want to run this older build on your own Linux host.
@@ -42,6 +44,8 @@ cd LearnMon-City-v0.3.0-linux-x64
 
 Open the address printed by the host. The bundle includes the Node runtime for the host. Everyone plays in a browser. Keep the terminal open while the match is running.
 
+<a name="play-on-your-phone"></a>
+
 ### Join your Linux host from a phone
 
 1. Connect the laptop and phone to the same trusted Wi-Fi network.
@@ -49,6 +53,8 @@ Open the address printed by the host. The bundle includes the Node runtime for t
 3. Open the full **Join at** link from the terminal in your phone's browser. It includes the room code. Enter a name and join. You can play solo on the phone.
 
 With the tar archive, run `./start-city --host 0.0.0.0` on the laptop and choose the printed link that uses its Wi-Fi address. The `127.0.0.1` link is for the laptop. To listen on just the Wi-Fi interface, pass its address to `--host`. If the phone cannot connect, check that the Wi-Fi lets devices reach each other and that the laptop firewall permits TCP 27643 on its Wi-Fi interface.
+
+<a name="invite-friends"></a>
 
 ### Invite friends to your Linux host
 
